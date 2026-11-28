@@ -221,7 +221,7 @@ function senderBlock(profile: SiteProfileFields | null, product?: CampaignProduc
   const from = product
     ? { name: product.name, summary: product.summary, offer: product.offer, audience: product.audience, proof: product.proof }
     : profile && { name: profile.name, summary: profile.summary, offer: profile.offer, audience: profile.audience, proof: profile.proofPoints };
-  if (!from) return '<sender>Not given. Use only what the briefs say about the sender.</sender>';
+  if (!from) return '<sender>Not given. Say about the sender only what the briefs say, in their words. Never guess what the sender sells or to whom.</sender>';
   const lines = [
     `Name: ${from.name}`,
     `What they do: ${from.summary}`,
