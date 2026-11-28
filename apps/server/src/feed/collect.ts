@@ -37,16 +37,22 @@ export function searchText(item: FeedItemInput): string {
     .replace(/\s+/g, ' ');
 }
 
-/** Inserts new items and returns how many were new. Items without a usable company site are skipped. */
+/**
+ * Inserts new items and returns how many were new. Items without a usable
+ * company site are skipped. A known item only gains the people a later run
+ * found; nothing else about it changes.
+ */
 export async function storeItems(sql: Sql, items: FeedItemInput[], now: Date = new Date()): Promise<number> {
-  const rows = [];
+  // One row per (source, source_ref): an upsert may not touch a row twice in one statement.
+  const byRef = new Map<string, Record<string, unknown>>();
   for (const item of items) {
     const website = normalizeWebsite(item.website);
     const domain = website ? normalizeDomain(website) : null;
     if (!website || !domain || isPlatformDomain(domain)) continue;
-    rows.push({
+    const sourceRef = item.sourceRef.slice(0, 200);
+    byRef.set(`${item.source} ${sourceRef}`, {
       source: item.source,
-      source_ref: item.sourceRef.slice(0, 200),
+      source_ref: sourceRef,
       name: item.name.slice(0, 300),
       website,
       domain,
@@ -57,17 +63,21 @@ export async function storeItems(sql: Sql, items: FeedItemInput[], now: Date = n
       launched_at: item.launchedAt ?? null,
       discovered_at: now,
       search_text: searchText(item).slice(0, 4_000),
+      people: item.people?.length ? sql.json(item.people as never) : null,
     });
   }
+  const rows = [...byRef.values()];
   let added = 0;
   for (let i = 0; i < rows.length; i += 200) {
     const chunk = rows.slice(i, i + 200);
-    const inserted = await sql`
-      insert into feed_items ${sql(chunk)}
-      on conflict (source, source_ref) do nothing
-      returning id
+    // xmax is 0 on a fresh insert and set on an update, so only new rows count.
+    const written = await sql<{ inserted: boolean }[]>`
+      insert into feed_items ${sql(chunk as never)}
+      on conflict (source, source_ref) do update set people = excluded.people
+        where excluded.people is not null and feed_items.people is distinct from excluded.people
+      returning (xmax = 0) as inserted
     `;
-    added += inserted.length;
+    added += written.filter((r) => r.inserted).length;
   }
   return added;
 }

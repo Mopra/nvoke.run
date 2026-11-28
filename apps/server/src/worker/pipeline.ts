@@ -26,8 +26,8 @@ import { checkPolicy, checkTier, needsFit, type Decision, type PolicyContext, ty
 import { FIT_THRESHOLD, scoreCandidates, type FitCandidate, type FitVerdict } from '../leads/fit.js';
 import { IcpPlan } from '../leads/planner.js';
 import { rememberRejected } from '../leads/sources/icp.js';
-import { classifyAddress, companyAsPerson, mergePeople, personForAddress, type FoundPerson } from '../leads/extract.js';
-import { nameFromLocal } from '../leads/patterns.js';
+import { classifyAddress, companyAsPerson, mergePeople, personForAddress, seniorityOf, type FoundPerson } from '../leads/extract.js';
+import { isRoleLocal, nameFromLocal } from '../leads/patterns.js';
 import type { SitePage } from '../leads/page-text.js';
 import { needsPeopleLlm, peopleFromText } from '../leads/people-llm.js';
 import { sleep } from '../leads/limits.js';
@@ -37,7 +37,7 @@ import type { Ai } from '../ai/client.js';
 import type { Alerter } from '../alerts.js';
 import { holdForEscalation } from '../leads/ongoing.js';
 import { pauseSource } from '../leads/source-pause.js';
-import { PermanentError, SourceUnavailableError } from '../leads/sources/types.js';
+import { PermanentError, SourceUnavailableError, type FoundCompany } from '../leads/sources/types.js';
 import { isDomainSuppressed, suppressedAddresses } from '../leads/suppression.js';
 import { isCapacityDeferral, isTempfail, type Verifier, type VerifyResult } from '../leads/verify/index.js';
 import type { MxLookup } from '../leads/verify/mx.js';
@@ -324,6 +324,14 @@ export async function runFind(deps: PipelineDeps, job: Job, signal: AbortSignal)
         `;
         const id = rows[0]?.id;
         if (!id) return false;
+        const seeded = sourcePeople(company);
+        if (seeded.length > 0) {
+          const people = seeded.map((p) => ({ company_id: id, search_id: searchId, ...p, source: 'search', source_url: null }));
+          await tx`
+            insert into people ${tx(people, 'company_id', 'search_id', 'first_name', 'last_name', 'title', 'seniority', 'source', 'source_url')}
+            on conflict do nothing
+          `;
+        }
         await enqueue(tx, { type: 'crawl', payload: { companyId: id }, searchId });
         await tx`update searches set companies_found = companies_found + 1 where id = ${searchId}`;
         return true;
@@ -355,6 +363,50 @@ export async function runFind(deps: PipelineDeps, job: Job, signal: AbortSignal)
     }
   }
   log.info({ found, seen, dropped, sourceRequests: usage.request, sourceCacheHits: usage.cache_hit }, 'find: done');
+}
+
+/** People a source names kept per company at most. */
+const SOURCE_PEOPLE_MAX = 6;
+/** One word of a name as a post spells it: letters, inner hyphens and apostrophes. */
+const NAME_WORD = /^\p{L}[\p{L}'’-]{0,29}$/u;
+
+/**
+ * The people a source names for a company (FoundCompany.people, such as the
+ * founders a launch post introduces), as people rows: the first word is the
+ * first name and the rest goes to the last name, capitalised, deduplicated,
+ * role words ("Team") and the company itself left out. A person with no
+ * title gets "Founder": the sources that name people are launch posts,
+ * which introduce the founders. Their seniority comes from the title, so the
+ * people job asks about them like decision makers printed on the site.
+ */
+export function sourcePeople(company: Pick<FoundCompany, 'name' | 'people'>): Array<{
+  first_name: string;
+  last_name: string;
+  title: string;
+  seniority: FoundPerson['seniority'];
+}> {
+  const out: ReturnType<typeof sourcePeople> = [];
+  const seen = new Set<string>();
+  const cap = (w: string) => w.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+  for (const p of company.people ?? []) {
+    const words = `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim().split(/\s+/).filter(Boolean);
+    const [first, ...rest] = words;
+    if (!first || !NAME_WORD.test(first) || isRoleLocal(first)) continue;
+    const lastName = rest.every((w) => NAME_WORD.test(w)) ? rest.map((w, i) => (i === rest.length - 1 ? cap(w) : w)).join(' ').slice(0, 80) : '';
+    const firstName = cap(first);
+    const title = p.title?.trim().slice(0, 120) || 'Founder';
+    // A first name alone sits inside many company names (Param, Paramount): only the name itself is the company.
+    const isCompany = lastName
+      ? companyAsPerson({ firstName, lastName, title }, company.name)
+      : firstName.toLowerCase() === company.name.toLowerCase().replace(/[^\p{L}]/gu, '');
+    if (isCompany) continue;
+    const key = `${firstName.toLowerCase()} ${lastName.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ first_name: firstName, last_name: lastName, title, seniority: seniorityOf(title) });
+    if (out.length >= SOURCE_PEOPLE_MAX) break;
+  }
+  return out;
 }
 
 // crawl
@@ -568,7 +620,6 @@ async function finishCrawl(
     // The cache still keeps the names; the company has no address to find for them.
     if (mailless) people = [];
 
-    let named: PersonRow[] = [];
     if (people.length > 0) {
       const rows = mergePeople(people).map((p) => ({
         company_id: company.id,
@@ -584,6 +635,12 @@ async function finishCrawl(
         insert into people ${tx(rows, 'company_id', 'search_id', 'first_name', 'last_name', 'title', 'seniority', 'source', 'source_url')}
         on conflict do nothing
       `;
+    }
+    // With the people the source named at find (sourcePeople): one named by first name only gives way to the
+    // same first name the site printed in full, so the people job asks about the person once.
+    let named: PersonRow[] = [];
+    if (!mailless && !search?.import) {
+      await dropFirstNameOnly(tx, company.id);
       named = await tx<PersonRow[]>`
         select id, first_name, last_name, title, seniority from people where company_id = ${company.id} order by created_at, id
       `;
@@ -602,7 +659,8 @@ async function finishCrawl(
         source_url: e.sourceUrl,
         person_id: owner?.id ?? null,
         first_name: owner?.first_name ?? read?.firstName ?? null,
-        last_name: owner?.last_name ?? read?.lastName ?? null,
+        // A person known by first name only (a founder the source named, max@) has no last name: null, not ''.
+        last_name: (owner ? owner.last_name : read?.lastName) || null,
         title: owner?.title ?? null,
         seniority: owner?.seniority ?? null,
         found_via: e.foundVia,
@@ -1192,6 +1250,19 @@ async function readPeopleOfKept(deps: PipelineDeps, userId: string, kept: FitRow
  * before Claude read). A fresh read also goes into the domain cache, after
  * the crawl's people, so the next search of the domain asks no one.
  */
+/** A person the source named by first name only gives way to the same first name printed in full. */
+async function dropFirstNameOnly(tx: TransactionSql, companyId: string): Promise<void> {
+  await tx`
+    delete from people p
+    where p.company_id = ${companyId} and p.last_name = ''
+      and exists (
+        select 1 from people q
+        where q.company_id = p.company_id and q.id <> p.id and lower(q.first_name) = lower(p.first_name) and q.last_name <> ''
+      )
+      and not exists (select 1 from emails e where e.person_id = p.id)
+  `;
+}
+
 async function storePeopleRead(tx: TransactionSql, company: { id: string; search_id: string; name: string; domain: string }, read: PeopleRead): Promise<void> {
   const people = mergePeople(read.people).filter((p) => !companyAsPerson(p, company.name));
   if (people.length > 0) {
@@ -1209,6 +1280,7 @@ async function storePeopleRead(tx: TransactionSql, company: { id: string; search
       insert into people ${tx(rows, 'company_id', 'search_id', 'first_name', 'last_name', 'title', 'seniority', 'source', 'source_url')}
       on conflict do nothing
     `;
+    await dropFirstNameOnly(tx, company.id);
     const named = await tx<PersonRow[]>`
       select id, first_name, last_name, title, seniority from people where company_id = ${company.id} order by created_at, id
     `;
@@ -1220,7 +1292,7 @@ async function storePeopleRead(tx: TransactionSql, company: { id: string; search
       const owner = personForAddress(e.address, owners)?.row;
       if (!owner) continue;
       await tx`
-        update emails set person_id = ${owner.id}, first_name = ${owner.first_name}, last_name = ${owner.last_name},
+        update emails set person_id = ${owner.id}, first_name = ${owner.first_name}, last_name = ${owner.last_name || null},
           title = ${owner.title}, seniority = ${owner.seniority}, confidence = ${PAGE_CONFIDENCE.personal}
         where id = ${e.id}
       `;

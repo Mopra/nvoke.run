@@ -19,8 +19,9 @@ import {
 } from '@nvoke/shared';
 import { maxDropDailyLimit } from '../leads/plans.js';
 import { planOf, quotaExhausted } from '../leads/quota.js';
-import type { FoundCompany, SourceAdapter } from '../leads/sources/types.js';
+import type { FoundCompany, FoundPerson, SourceAdapter } from '../leads/sources/types.js';
 import { enqueue } from '../worker/queue.js';
+import { foundersFromPost } from './founders.js';
 
 type Db = Sql | TransactionSql;
 
@@ -86,6 +87,19 @@ export interface FeedItemRow {
   domain: string;
   tagline: string | null;
   location: string | null;
+  description: string | null;
+  /** Null when the item was stored before collectors read people. */
+  people: FoundPerson[] | null;
+}
+
+/** Sources whose posts are written by the founders, so "we're Ana and Ben" names them. */
+const POST_SOURCES: ReadonlySet<FeedSource> = new Set(['show_hn', 'launch_hn']);
+
+/** The people a feed item names: as stored, or read from its post when it was stored without them. */
+export function itemPeople(r: Pick<FeedItemRow, 'source' | 'name' | 'tagline' | 'description' | 'people'>): FoundPerson[] {
+  if (r.people) return r.people;
+  if (!POST_SOURCES.has(r.source)) return [];
+  return foundersFromPost([r.name, r.tagline, r.description].filter(Boolean).join(' '), [r.name]);
 }
 
 export interface CandidateQuery {
@@ -106,7 +120,7 @@ export interface CandidateQuery {
 export async function candidates(sql: Db, q: CandidateQuery): Promise<FeedItemRow[]> {
   const since = q.since ? q.since.toISOString() : null;
   return sql<FeedItemRow[]>`
-    select id, source, source_ref, name, website, domain, tagline, location from (
+    select id, source, source_ref, name, website, domain, tagline, location, description, people from (
       select distinct on (f.domain) f.*, coalesce(f.launched_at, f.discovered_at) as fresh_at
       from feed_items f
       where f.id > ${q.afterId} and f.id <= ${q.untilId}
@@ -140,6 +154,7 @@ export function dropAdapter(getSql: () => Sql): SourceAdapter<DropRunInternal> {
         limit: ctx.limit + 50,
       });
       for (const r of rows) {
+        const people = itemPeople(r);
         const company: FoundCompany = {
           name: r.name,
           website: r.website,
@@ -147,6 +162,7 @@ export function dropAdapter(getSql: () => Sql): SourceAdapter<DropRunInternal> {
           sourceRef: r.source_ref,
           location: r.location ?? undefined,
           category: r.tagline ?? undefined,
+          ...(people.length > 0 ? { people } : {}),
         };
         yield company;
       }

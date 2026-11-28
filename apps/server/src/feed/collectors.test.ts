@@ -57,6 +57,22 @@ describe('feed collectors', () => {
     expect(item?.description).toContain('Try it at agent37.dev');
   });
 
+  it('reads the founders an HN post names', () => {
+    const item = launchHnItem({
+      objectID: '10',
+      title: 'Launch HN: Shor (YC F26): Quantum compilers',
+      url: 'https://shor.dev',
+      story_text: 'Hey HN, we&#x27;re Harshith, Param, and Vishnu from Shor.<p>We build compilers.',
+    });
+    expect(item?.people).toEqual([
+      { firstName: 'Harshith', title: 'Founder' },
+      { firstName: 'Param', title: 'Founder' },
+      { firstName: 'Vishnu', title: 'Founder' },
+    ]);
+    const show = showHnItem({ objectID: '11', title: 'Show HN: Foo, a tool for X', url: 'https://foo.dev', story_text: 'We built Foo for ourselves.' });
+    expect(show).not.toHaveProperty('people');
+  });
+
   it('orders YC batches newest first', () => {
     expect(newestYcBatches(['winter-2026', 'unspecified', 'fall-2026', 'summer-2025', 'spring-2026', 'winter-2027'])).toEqual([
       'winter-2027',

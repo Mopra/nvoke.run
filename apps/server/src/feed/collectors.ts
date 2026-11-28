@@ -7,6 +7,7 @@ import type { Logger } from 'pino';
 import type { FeedSource } from '@nvoke/shared';
 import { hostToDomain, isPlatformDomain } from '../leads/domain.js';
 import { fetchJson, type FetchLike } from '../leads/http.js';
+import type { FoundPerson } from '../leads/sources/types.js';
 import {
   ALGOLIA_SEARCH,
   PH_QUERY,
@@ -16,6 +17,7 @@ import {
   type AlgoliaHit,
   type PhResponse,
 } from '../leads/sources/launches.js';
+import { foundersFromPost } from './founders.js';
 
 export interface FeedItemInput {
   source: FeedSource;
@@ -27,6 +29,8 @@ export interface FeedItemInput {
   tags?: string[];
   location?: string;
   launchedAt?: Date;
+  /** People the source names, such as the founders a launch post introduces. */
+  people?: FoundPerson[];
 }
 
 export interface CollectContext {
@@ -140,6 +144,13 @@ function hitDescription(hit: FeedHit): string | undefined {
   return text || undefined;
 }
 
+/** The founders an HN post names in its title or text, when it names any. */
+function hitPeople(hit: FeedHit, title: string, name: string): { people?: FoundPerson[] } {
+  const text = hit.story_text ? htmlToText(hit.story_text) : '';
+  const people = foundersFromPost(`${title}\n${text}`, [name]);
+  return people.length > 0 ? { people } : {};
+}
+
 export function showHnItem(hit: FeedHit): FeedItemInput | null {
   const title = (hit.title ?? '').trim();
   // A text-only Show HN has no site of its own.
@@ -154,6 +165,7 @@ export function showHnItem(hit: FeedHit): FeedItemInput | null {
     tagline: tagline ?? undefined,
     description: hitDescription(hit),
     launchedAt: hitDate(hit),
+    ...hitPeople(hit, title, name),
   };
 }
 
@@ -183,6 +195,7 @@ export function launchHnItem(hit: FeedHit): FeedItemInput | null {
     description: hitDescription(hit),
     tags: batch ? [batch] : [],
     launchedAt: hitDate(hit),
+    ...hitPeople(hit, title, name),
   };
 }
 

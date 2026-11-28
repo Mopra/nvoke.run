@@ -400,6 +400,34 @@ describe('who the people job asks about', () => {
     expect(picked.map((x) => x.id)).toEqual(['design', 'hr', 'books']);
   });
 
+  it('tries first@ alone for a person known by first name only, and nothing on a domain with another pattern', () => {
+    expect(personCandidates({ firstName: 'Kamran', lastName: '' }, null).map((c) => c.local)).toEqual(['kamran']);
+    expect(personCandidates({ firstName: 'Kamran', lastName: '' }, 'first').map((c) => c.local)).toEqual(['kamran']);
+    expect(personCandidates({ firstName: 'Kamran', lastName: '' }, 'first.last')).toEqual([]);
+  });
+
+  it('asks about founders a launch post named by first name with one RCPT each, and guesses no first@ on a first.last catch-all', async () => {
+    const founders = [
+      { first: 'Harshith', last: '', title: 'Founder', seniority: 'founder' },
+      { first: 'Vishnu', last: '', title: 'Founder', seniority: 'founder' },
+    ];
+    const { job, companyId } = await seed({ people: founders });
+    const v = stubVerifier({ accepts: ['vishnu@acme.dk'] });
+    await runPeople(deps(v), job, signal);
+    expect(v.asked[0]!.map((g) => g.map((c) => c.address))).toEqual([['harshith@acme.dk'], ['vishnu@acme.dk']]);
+    expect((await emailsOf(companyId)).map((r) => [r.address, r.first_name, r.last_name, r.found_via])).toEqual([['vishnu@acme.dk', 'Vishnu', null, 'pattern']]);
+
+    const known = await seed({
+      domain: 'other.dk',
+      people: [{ first: 'Anna', last: 'Berg', title: 'Designer', seniority: 'staff' }, ...founders],
+      emails: ['anna.berg@other.dk'],
+    });
+    const v2 = stubVerifier({ catchAll: true });
+    await runPeople(deps(v2), known.job, signal);
+    expect(v2.asked).toEqual([]);
+    expect((await emailsOf(known.companyId)).filter((r) => r.found_via === 'pattern')).toEqual([]);
+  });
+
   it('tries one address per person once the pattern is known, two for a name spelled two ways', () => {
     expect(personCandidates({ firstName: 'Ole', lastName: 'Holm' }, 'first.last').map((c) => c.local)).toEqual(['ole.holm']);
     expect(personCandidates({ firstName: 'Søren', lastName: 'Kjær' }, 'first.last').map((c) => c.local)).toEqual(['soren.kjaer', 'soeren.kjaer']);

@@ -30,6 +30,7 @@ import {
   onFitGaveUp,
   runFit,
   runVerify,
+  sourcePeople,
   type PipelineDeps,
 } from './pipeline.js';
 import { queuedChecks, type Job } from './queue.js';
@@ -1090,8 +1091,81 @@ describe('names read from addresses', () => {
     expect(emails).toEqual([
       { address: 'anna.berg@named.dk', first_name: 'Anna', last_name: 'Berg', title: null, confidence: 80 },
       { address: 'info@named.dk', first_name: null, last_name: null, title: null, confidence: 60 },
-      { address: 'max@named.dk', first_name: null, last_name: null, title: null, confidence: 90 },
+      // A lone common first name names its owner by first name only.
+      { address: 'max@named.dk', first_name: 'Max', last_name: null, title: null, confidence: 80 },
       { address: 'sales.team@named.dk', first_name: null, last_name: null, title: null, confidence: 60 },
+    ]);
+  });
+});
+
+describe('people the source names', () => {
+  it('keeps the founders a launch post names as people, names their addresses and guesses the rest', async () => {
+    const launch = fakeFetch({ 'https://burla.dev/': { body: '<p>Mail joe@burla.dev, kamran@burla.dev or hello@burla.dev</p>' } });
+    const asked: string[][] = [];
+    await ensureAccount(db.sql, 'u1');
+    const search = await createSearch(db.sql, 'u1', LOCAL, 10);
+    const limiter = new RateLimiter(1);
+    const base = deps(
+      adapterOf([
+        {
+          name: 'Burla',
+          website: 'https://burla.dev',
+          source: 'show_hn',
+          people: [
+            { firstName: 'Joe' },
+            { firstName: 'param' },
+            { firstName: 'Ada', lastName: 'Lovelace', title: 'CEO' },
+            { firstName: 'Team' },
+            { firstName: 'Burla' },
+            { firstName: 'Joe' },
+          ],
+        },
+      ]),
+    );
+    const d: PipelineDeps = {
+      ...base,
+      crawl: { fetch: launch, limiter, robots: new RobotsCache({ fetch: launch, limiter }) },
+      verifier: {
+        ...stubVerifier,
+        probeDomain: async (domain: string, groups: Array<Array<{ address: string }>>) => {
+          for (const g of groups) asked.push(g.map((c) => c.address));
+          return { domain, mxHost: 'mx.test', catchAll: false, accepted: groups.map(() => null), results: [], reason: null };
+        },
+      } as unknown as Verifier,
+    };
+    const runner = new Runner(d, { concurrency: 4, pollMs: 20 });
+    runner.start();
+    try {
+      await waitFor(search.id, ['done', 'failed']);
+    } finally {
+      await runner.stop(5_000);
+    }
+    const people = await db.sql`select first_name, last_name, title, seniority, source from people where search_id = ${search.id} order by first_name`;
+    expect(people).toEqual([
+      { first_name: 'Ada', last_name: 'Lovelace', title: 'CEO', seniority: 'founder', source: 'search' },
+      { first_name: 'Joe', last_name: '', title: 'Founder', seniority: 'founder', source: 'search' },
+      { first_name: 'Param', last_name: '', title: 'Founder', seniority: 'founder', source: 'search' },
+    ]);
+    const emails = await db.sql`
+      select address, first_name, last_name, seniority, found_via, person_id is not null as linked from emails
+      where search_id = ${search.id} order by address
+    `;
+    expect(emails).toEqual([
+      { address: 'hello@burla.dev', first_name: null, last_name: null, seniority: null, found_via: 'page', linked: false },
+      { address: 'joe@burla.dev', first_name: 'Joe', last_name: null, seniority: 'founder', found_via: 'page', linked: true },
+      // No founder of that name and not a common first name: unnamed.
+      { address: 'kamran@burla.dev', first_name: null, last_name: null, seniority: null, found_via: 'page', linked: false },
+    ]);
+    // joe@ belongs to Joe, so the domain builds first@: one address each for the founders without one.
+    expect(asked.sort()).toEqual([['ada@burla.dev'], ['param@burla.dev']]);
+  });
+
+  it('reads the people a source names once each, capitalised, role words left out', () => {
+    expect(sourcePeople({ name: 'Ernd', people: [{ firstName: 'Nikhil' }, { firstName: 'nikhil' }, { firstName: 'Hello' }] })).toEqual([
+      { first_name: 'Nikhil', last_name: '', title: 'Founder', seniority: 'founder' },
+    ]);
+    expect(sourcePeople({ name: 'Paramount AI', people: [{ firstName: 'Param', lastName: 'van der berg', title: 'CTO' }] })).toEqual([
+      { first_name: 'Param', last_name: 'van der Berg', title: 'CTO', seniority: 'executive' },
     ]);
   });
 });

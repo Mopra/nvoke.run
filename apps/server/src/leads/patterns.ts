@@ -4,7 +4,7 @@
 // is known, and candidates for a named person come out in the order most
 // likely to exist: the domain's own pattern when known, else a global prior.
 
-import { isFirstName, parseName } from './extract.js';
+import { classifyAddress, isFirstName, parseName } from './extract.js';
 
 export type PatternId =
   | 'first'
@@ -275,16 +275,61 @@ const DOUBLE_FIRST_SECOND = new Set(['heinz', 'juergen', 'jurgen', 'joergen', 'j
 const capitalize = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 /**
+ * Lone local parts that name a function, a group or a greeting rather than a
+ * person, on top of the generic inboxes classifyAddress knows: never read as
+ * a first name, even when a person by that name is known.
+ */
+const ROLE_LONE = new Set([
+  'founder', 'founders', 'cofounder', 'cofounders', 'ceo', 'cto', 'coo', 'cfo', 'cmo', 'cpo', 'owner', 'owners',
+  'me', 'you', 'us', 'we', 'hey', 'yo', 'hi', 'hello', 'howdy', 'people', 'humans', 'human', 'crew', 'staff', 'all',
+  'everyone', 'founderteam', 'product', 'engineering', 'eng', 'investors', 'ir', 'partnerships', 'talent', 'hiring',
+  'friends', 'beta', 'early', 'access', 'waitlist', 'launch', 'app', 'api', 'bot', 'robot', 'root', 'user', 'test',
+  'info', 'contact', 'team', 'sales', 'support', 'help', 'mail', 'office', 'admin', 'press', 'jobs', 'careers',
+]);
+
+/** A lone local part that may be a first name: letters only. */
+const LONE_LOCAL = /^[a-z]{2,20}$/;
+
+/** Whether a lone local part names a role, a group or a greeting (ROLE_LONE, generic inboxes). */
+export function isRoleLocal(local: string): boolean {
+  const l = local.toLowerCase();
+  return ROLE_LONE.has(l) || classifyAddress(`${l}@role.invalid`) === 'generic';
+}
+
+/**
+ * A lone first name (max@, joe@): the first name of a known person (a
+ * founder the source named, or a person the site printed), with that
+ * person's last name when exactly one of them has it; else a common first
+ * name (isFirstName, a curated list) of three letters or more, with no last
+ * name. Role words (isRoleLocal) never.
+ */
+function loneName(local: string, printed: NamedPerson[]): NamedPerson | null {
+  if (!LONE_LOCAL.test(local) || isRoleLocal(local)) return null;
+  const known = printed.filter((p) => firstNameParts(p.firstName).includes(local));
+  if (known.length > 0) {
+    const firstName = (known[0]!.firstName.trim().split(/\s+/)[0] ?? '').replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+    const lastName = known.length === 1 ? known[0]!.lastName.trim() : '';
+    return firstName ? { firstName, lastName } : null;
+  }
+  return local.length >= 3 && isFirstName(local) ? { firstName: capitalize(local), lastName: '' } : null;
+}
+
+/**
  * A person's name read from a personal address nobody on the site was
  * printed for: anna.berg@, anna_berg@ and anna-berg@ give Anna Berg, when
  * both parts read as a name (parseName: no company, place or title words)
  * and the first is a common first name or a first name the site printed.
- * A lone first name (max@), a double first name (anne-marie@, hans-peter@)
- * or initials give nothing. A name read this way never teaches a domain its
- * pattern (worker/people-job.ts learns only from printed people).
+ * A lone first name (max@) gives that first name only when it is a known
+ * person's (then with their last name, see loneName) or a common first
+ * name, with lastName ''. Role words, a double first name (anne-marie@,
+ * hans-peter@) or initials give nothing. A name read this way never
+ * teaches a domain its pattern (worker/people-job.ts learns only from
+ * printed people).
  */
 export function nameFromLocal(localPart: string, printed: NamedPerson[] = []): NamedPerson | null {
-  const m = NAME_LOCAL.exec(localPart.toLowerCase().split('+')[0] ?? '');
+  const local = localPart.toLowerCase().split('+')[0] ?? '';
+  if (LONE_LOCAL.test(local)) return loneName(local, printed);
+  const m = NAME_LOCAL.exec(local);
   if (!m) return null;
   const [, first, sep, last] = m as unknown as [string, string, string, string];
   const known = isFirstName(first) || printed.some((p) => firstNameParts(p.firstName).includes(first));

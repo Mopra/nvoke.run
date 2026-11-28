@@ -114,6 +114,8 @@ export function pickPeople<T extends Pick<PersonRow, 'title' | 'seniority'>>(peo
  * Candidates for one person. With the domain's pattern known that is one
  * address, plus the other spelling of the same pattern for a name spelled
  * two ways (Søren: soren, soeren); never a guess at another pattern.
+ * A person known by first name only (a founder a launch post named) gets
+ * first@ alone, and only when the domain's pattern is first@ or unknown.
  */
 export function personCandidates(who: { firstName: string; lastName: string }, pattern: PatternId | null): Candidate[] {
   if (!pattern) return candidates(who, null, CANDIDATES_UNKNOWN_PATTERN);
@@ -159,7 +161,7 @@ export async function runPeople(deps: PipelineDeps, job: Job, signal: AbortSigna
     linked.add(owner.id);
     await sql`
       update emails
-      set person_id = ${owner.id}, first_name = ${owner.first_name}, last_name = ${owner.last_name},
+      set person_id = ${owner.id}, first_name = ${owner.first_name}, last_name = ${owner.last_name || null},
           title = ${owner.title}, seniority = ${owner.seniority}
       where id = ${e.id} and person_id is null
     `;
@@ -216,7 +218,8 @@ export async function runPeople(deps: PipelineDeps, job: Job, signal: AbortSigna
     const guessed = pattern ? makers : makers.slice(0, 1);
     const confidence = pattern ? CONFIDENCE.catchAllKnownPattern : CONFIDENCE.catchAllGuess;
     for (const who of guessed) {
-      const top = candidates(person(who), pattern, 1)[0];
+      // The domain's own pattern only: a person known by first name alone gets no first@ guess on a first.last domain.
+      const top = personCandidates(person(who), pattern)[0];
       const address = top && `${top.local}@${company.domain}`;
       if (address && !blocked.has(address)) found.push({ who, address, confidence });
     }
@@ -299,7 +302,7 @@ async function store(
       source_url: who.source_url,
       person_id: who.id,
       first_name: who.first_name,
-      last_name: who.last_name,
+      last_name: who.last_name || null,
       title: who.title,
       seniority: who.seniority,
       found_via: 'pattern',

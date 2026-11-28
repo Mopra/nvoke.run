@@ -128,6 +128,21 @@ SMTP like a step (state `sending`, the messages row as `out`/`other`, shown
 in the lead's thread), so it never goes twice. States: `pending`,
 `declined`, `searching`, `sending`, `sent`, `failed` with `error`.
 
+Widened pool (2026-11-28). In three weeks the campaign reached 5 people:
+of 240 drop leads, 128 had no valid address and 104 no named person
+(`people_only`). Launch posts name their founders ("we're Anna and Ben"),
+so the feed now keeps them (`feed_items.people`, parsed from the post for
+older rows) and a drop hands them on as `FoundCompany.people`. The
+pipeline stores them as the company's people, guesses and verifies their
+addresses, and names an unnamed personal address (anna@) after the
+founder or printed person with that first name, or after a common
+given name (`FIRST_NAMES` in `leads/patterns.ts`), never a role inbox. Step 1 also had Claude
+inventing "I run nvoke, which sells to <their buyers>": the owner has no
+site profile, so the sender block said only "Not given". The brief now
+gives the one line on who nvoke is, and the empty sender block says never
+to guess what the sender sells or to whom. The live campaign's step 1
+brief was updated to match.
+
 ## Owner decisions, 2026-10-20 (earlier the same day)
 
 - **First goal: nvoke sells nvoke.** Ongoing searches and drops find

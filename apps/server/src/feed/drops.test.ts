@@ -65,6 +65,18 @@ describe('feed storage', () => {
     expect(rows[0]!.search_text).toBe('product a');
   });
 
+  it('stores the people an item names and adds them to a known item later', async () => {
+    const ana = [{ firstName: 'Ana', lastName: 'Lund', title: 'Founder' }];
+    expect(await storeItems(db.sql, [item('a'), item('b', { people: ana })], NOW)).toBe(2);
+    // A later run names people for a, and none for b: b keeps its people, and nothing counts as new.
+    expect(await storeItems(db.sql, [item('a', { people: [{ firstName: 'Cy', title: 'Founder' }] }), item('b'), item('b')], NOW)).toBe(0);
+    const rows = await db.sql<{ source_ref: string; people: unknown }[]>`select source_ref, people from feed_items order by id`;
+    expect(rows).toEqual([
+      { source_ref: 'a', people: [{ firstName: 'Cy', title: 'Founder' }] },
+      { source_ref: 'b', people: ana },
+    ]);
+  });
+
   it('runs a collector only when its interval has passed and records failures', async () => {
     let calls = 0;
     const ok: FeedCollector = { source: 'show_hn', everyMs: 30 * 60_000, available: true, collect: async () => (calls++, [item('a')]) };
@@ -159,6 +171,28 @@ describe('drops', () => {
     const [row] = await db.sql<{ cursor: string }[]>`select cursor from drops where id = ${d.id}`;
     // The launches wait for the next run.
     expect(Number(row!.cursor)).toBe(0);
+  });
+
+  it('hands on the people an item names, reading old items on the fly', async () => {
+    const stored = [{ firstName: 'Ana', lastName: 'Lund', title: 'Founder' }];
+    await storeItems(db.sql, [item('a', { people: stored }), item('b', { launchedAt: new Date(NOW.getTime() - DAY) }), item('c', { launchedAt: new Date(NOW.getTime() - 2 * DAY) })], NOW);
+    // b was stored before collectors read people: its text still names the founders.
+    await db.sql`update feed_items set description = ${"Hey HN, we're Harshith and Param from Product b."} where source_ref = 'b'`;
+    const d = await drop();
+    await runDueDrops(db.sql, silentLog, NOW);
+    const [search] = await dropSearches(d.id);
+    const found: Record<string, unknown> = {};
+    for await (const c of dropAdapter(() => db.sql).find(DropRunInternal.parse(search!.params), { limit: 10, signal: new AbortController().signal, log: silentLog })) {
+      found[c.sourceRef!] = c.people;
+    }
+    expect(found).toEqual({
+      a: stored,
+      b: [
+        { firstName: 'Harshith', title: 'Founder' },
+        { firstName: 'Param', title: 'Founder' },
+      ],
+      c: undefined,
+    });
   });
 
   it('leaves paused drops alone', async () => {

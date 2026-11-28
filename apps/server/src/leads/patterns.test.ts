@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPattern, candidates, firstNameParts, inferPattern, lastNameParts, matchPerson, nameFromLocal } from './patterns.js';
+import { applyPattern, candidates, firstNameParts, inferPattern, isRoleLocal, lastNameParts, matchPerson, nameFromLocal } from './patterns.js';
 
 describe('name parts', () => {
   it('spells Nordic and German letters the usual way first, then the other', () => {
@@ -110,8 +110,8 @@ describe('nameFromLocal', () => {
     expect(nameFromLocal('Mette.Hansen+news')).toEqual({ firstName: 'Mette', lastName: 'Hansen' });
   });
 
-  it('leaves lone first names, initials, functions and unknown first parts unnamed', () => {
-    for (const local of ['max', 'jd', 'j.smith', 'anna.b', 'accounts.payable', 'web.design', 'sales.team', 'press.office', 'xq.berg', 'anna.berg.dk', 'anna.anna']) {
+  it('leaves initials, functions and unknown first parts unnamed', () => {
+    for (const local of ['jd', 'j.smith', 'anna.b', 'accounts.payable', 'web.design', 'sales.team', 'press.office', 'xq.berg', 'anna.berg.dk', 'anna.anna']) {
       expect(nameFromLocal(local), local).toBeNull();
     }
     // Words of a company or a page are not a last name.
@@ -124,5 +124,35 @@ describe('nameFromLocal', () => {
   it('takes a first name the site printed even when it is not a common one', () => {
     expect(nameFromLocal('zlatko.berg')).toBeNull();
     expect(nameFromLocal('zlatko.berg', [{ firstName: 'Zlatko', lastName: 'Ibsen' }])).toEqual({ firstName: 'Zlatko', lastName: 'Berg' });
+  });
+
+  it('names a lone first name after a known person, a founder the source named or one the site printed', () => {
+    const founders = [
+      { firstName: 'Kamran', lastName: '' },
+      { firstName: 'Nikhil', lastName: 'Rao' },
+    ];
+    expect(nameFromLocal('kamran')).toBeNull();
+    expect(nameFromLocal('kamran', founders)).toEqual({ firstName: 'Kamran', lastName: '' });
+    expect(nameFromLocal('Nikhil+hn', founders)).toEqual({ firstName: 'Nikhil', lastName: 'Rao' });
+    // Two known people share it: the first name only.
+    expect(nameFromLocal('nikhil', [...founders, { firstName: 'Nikhil', lastName: 'Shah' }])).toEqual({ firstName: 'Nikhil', lastName: '' });
+    // A lower case name from a post is stored capitalised.
+    expect(nameFromLocal('matus', [{ firstName: 'matus', lastName: '' }])).toEqual({ firstName: 'Matus', lastName: '' });
+  });
+
+  it('names a lone common first name with no known person, never a short or unknown word', () => {
+    expect(nameFromLocal('oliver')).toEqual({ firstName: 'Oliver', lastName: '' });
+    expect(nameFromLocal('joe')).toEqual({ firstName: 'Joe', lastName: '' });
+    expect(nameFromLocal('max')).toEqual({ firstName: 'Max', lastName: '' });
+    for (const local of ['jo', 'zork', 'euspell', 'x']) expect(nameFromLocal(local), local).toBeNull();
+  });
+
+  it('never names a role inbox, even when a known person is called that', () => {
+    const team = [{ firstName: 'Team', lastName: '' }, { firstName: 'Sales', lastName: 'Berg' }, { firstName: 'Hello', lastName: '' }];
+    for (const local of ['info', 'hello', 'team', 'sales', 'support', 'contact', 'founders', 'founder', 'ceo', 'hi', 'press', 'jobs', 'admin', 'office']) {
+      expect(nameFromLocal(local, team), local).toBeNull();
+    }
+    expect(isRoleLocal('Founders')).toBe(true);
+    expect(isRoleLocal('pierre')).toBe(false);
   });
 });
