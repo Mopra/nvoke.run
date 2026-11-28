@@ -11,6 +11,8 @@
 
 ## Lately
 
+- 2026-11-29 Woken: drop-names rerun quest vs the done drop-names quest. Kept apart (rerun needs the b8b2376 merge and the human's name list deploy); noted After and Model: sonnet.
+
 - 2026-11-29 Woken: drop-names quest reported done (5 of 104 re-enrolled, 31 personal wait on the name-list quest). Noted it and filed a merge quest for b8b2376 (sonnet, after the name-list quest).
 
 - 2026-11-29 Woken: drop-names quest stopped while waiting on its own poll; no session held it, so only noted it (work in b8b2376, merge still due).
