@@ -1311,6 +1311,28 @@ describe('fit after the crawl', () => {
     expect(jobs.map((j) => j.payload.emailId)).toEqual([email!.id]);
   });
 
+  it('leaves the open inboxes of a company fit turns down unchecked when work of it was already queued', async () => {
+    const searchId = await icpSearch(10);
+    await db.sql`delete from jobs where search_id = ${searchId}`;
+    await db.sql`update searches set status = 'running', check_inboxes = true where id = ${searchId}`;
+    const [company] = await db.sql<{ id: string }[]>`
+      insert into companies (search_id, clerk_user_id, name, domain, website, source, crawl_status, fit_state)
+      values (${searchId}, 'u1', 'Beta', 'beta.dk', 'https://beta.dk', 'brave', 'done', 'pending') returning id`;
+    const [email] = await db.sql<{ id: string }[]>`
+      insert into emails (company_id, search_id, clerk_user_id, address, kind)
+      values (${company!.id}, ${searchId}, 'u1', 'support@beta.dk', 'generic') returning id`;
+    // A check queued at crawl time, before check_inboxes was switched on.
+    await db.sql`insert into jobs (type, payload, search_id) values ('verify', ${db.sql.json({ emailId: email!.id })}, ${searchId})`;
+    const { asked, verifier } = recordingVerifier();
+    const d = icpDeps([], verifier);
+    const signal = new AbortController().signal;
+    await runFit(d, { id: '5', type: 'fit', payload: { searchId, companyIds: [company!.id] }, searchId, attempts: 1, maxAttempts: 3 }, signal);
+    expect(await db.sql`select fit_state from companies where id = ${company!.id}`).toEqual([{ fit_state: 'kept' }]);
+    expect(await db.sql`select skipped from emails where id = ${email!.id}`).toEqual([{ skipped: 'off_target' }]);
+    await runVerify(d, { id: '6', type: 'verify', payload: { emailId: email!.id }, searchId, attempts: 1, maxAttempts: 3 }, signal);
+    expect(asked).toEqual([]);
+  });
+
   it('keeps a company unscored when Claude cannot be asked or the fit job gives up', async () => {
     const searchId = await icpSearch(10);
     await db.sql`delete from jobs where search_id = ${searchId}`;

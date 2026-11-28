@@ -336,6 +336,39 @@ describe('lead routes', () => {
     expect((await patch(local.id, { checkInboxes: true }, 'mallory')).statusCode).toBe(404);
   });
 
+  it('scores an unscored plain words company with fit before switching on checks its inboxes', async () => {
+    const icp = Search.parse((await createSearch('alice', { kind: 'icp', params: { description: 'Outbound agencies in Europe' } })).json());
+    await db.sql`delete from jobs`;
+    // Desk inboxes only: fit never ran on it, so a turned down company must not be checked.
+    const desk = await seedCompany(icp.id, 'alice', 'Desk', 'desk.dk', [
+      ['support@desk.dk', 'generic', null],
+      ['privacy@desk.dk', 'generic', null],
+    ]);
+    // Still crawling: finishCrawl decides for it later (its emails arrive with the crawl's end).
+    const crawling = await seedCompany(icp.id, 'alice', 'Crawling', 'crawling.dk', []);
+    // Kept already: checked at once.
+    const kept = await seedCompany(icp.id, 'alice', 'Kept', 'kept.dk', [['info@kept.dk', 'generic', null]]);
+    await db.sql`update emails set skipped = 'role_inbox' where search_id = ${icp.id}`;
+    await db.sql`update companies set fit_state = 'gate', crawl_status = 'done' where id = ${desk}`;
+    await db.sql`update companies set fit_state = 'gate' where id = ${crawling}`;
+    await db.sql`update companies set fit_state = 'kept', crawl_status = 'done' where id = ${kept}`;
+
+    const on = await app.inject({ method: 'PATCH', url: `/v1/searches/${icp.id}`, headers: as('alice'), payload: { checkInboxes: true } });
+    expect(on.statusCode).toBe(200);
+    const states = await db.sql<{ domain: string; fit_state: string }[]>`
+      select domain, fit_state from companies where search_id = ${icp.id} order by domain`;
+    expect(states).toEqual([
+      { domain: 'crawling.dk', fit_state: 'gate' },
+      { domain: 'desk.dk', fit_state: 'pending' },
+      { domain: 'kept.dk', fit_state: 'kept' },
+    ]);
+    const fit = await db.sql<{ ids: string[] }[]>`select payload->'companyIds' as ids from jobs where type = 'fit' and status = 'queued'`;
+    expect(fit).toEqual([{ ids: [desk] }]);
+    const checked = await db.sql<{ address: string }[]>`
+      select e.address from jobs j join emails e on e.id::text = j.payload->>'emailId' where j.type = 'verify' order by e.address`;
+    expect(checked.map((r) => r.address)).toEqual(['info@kept.dk']);
+  });
+
   it('deletes a search with its companies, emails and jobs', async () => {
     const a = Search.parse((await createSearch('alice')).json());
     await seedCompany(a.id, 'alice', 'Acme', 'acme.dk', [['info@acme.dk', 'generic', 'valid']]);

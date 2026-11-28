@@ -582,17 +582,21 @@ async function finishCrawl(
   people = people.filter((p) => !companyAsPerson(p, company.name));
   const stored = await sql.begin(async (tx) => {
     // Only the first finisher records the crawl (guards against a retried job).
+    // Locked before the company, as updateSearch does, with the lock the row's update below takes anyway: a
+    // switch of check_inboxes either lands first, and this crawl decides on it, or waits and then finds this
+    // company crawled with its addresses.
+    const [search] = await tx<{ check_inboxes: boolean; import: boolean }[]>`
+      select coalesce((to_jsonb(s) ->> 'check_inboxes')::boolean, false) as check_inboxes,
+        coalesce(s.params -> 'import' = 'true'::jsonb, false) as import
+      from searches s where s.id = ${company.search_id}
+      for no key update
+    `;
     const claimed = await tx`
       update companies set crawl_status = ${status}, crawled_at = now()
       where id = ${company.id} and crawl_status = 'pending'
       returning id
     `;
     if (claimed.length === 0) return 0;
-    const [search] = await tx<{ check_inboxes: boolean; import: boolean }[]>`
-      select coalesce((to_jsonb(s) ->> 'check_inboxes')::boolean, false) as check_inboxes,
-        coalesce(s.params -> 'import' = 'true'::jsonb, false) as import
-      from searches s where s.id = ${company.search_id}
-    `;
 
     if (crawledAt) {
       await recordCrawl(
@@ -721,7 +725,7 @@ async function finishCrawl(
       set companies_crawled = companies_crawled + 1, emails_found = emails_found + ${stored}
       where id = ${company.search_id}
     `;
-    // After the search row's update, which holds the other crawls of the search back until this commits.
+    // The search row's lock, taken first, holds the other crawls of the search back until this commits.
     if (awaitFit) await queueFit(tx, company.search_id, [company.id], deps.fitWaitMs ?? FIT_WAIT_MS);
     if (company.fit_state === 'gate') await flushFit(tx, company.search_id);
     return stored;
@@ -1337,7 +1341,12 @@ async function keepForChecks(sql: Sql, companyId: string, v: FitVerdict | null, 
     if (!company) return false;
     const searchId = company.search_id;
     if (read) await storePeopleRead(tx, { id: companyId, ...company }, read);
-    const [named] = await tx`select 1 from people where company_id = ${companyId} limit 1`;
+    // A company scored late (leads/repo.ts updateSearch) had its people job after the crawl: not twice.
+    const [named] = await tx`
+      select 1 from people where company_id = ${companyId}
+        and not exists (select 1 from jobs where search_id = ${searchId} and type = 'people' and payload->>'companyId' = ${companyId})
+      limit 1
+    `;
     if (named) await enqueue(tx, { type: 'people', payload: { companyId }, searchId });
     // A running check may have seen the company still waiting and dropped out: only a queued one is left to run.
     const open = await tx<{ id: string; kind: string; seniority: string | null; first_name: string | null }[]>`
@@ -1385,6 +1394,12 @@ async function dropOffTarget(sql: Sql, companyId: string): Promise<boolean> {
     `;
     if (started) {
       await tx`update companies set fit_state = 'kept' where id = ${companyId}`;
+      // Its shared inboxes still open wait on fit (switching check_inboxes on sent it here): turned down, they
+      // are left unchecked and free. A check already queued for one finds it settled.
+      await tx`
+        update emails set skipped = 'off_target'
+        where company_id = ${companyId} and kind = 'generic' and verification is null and skipped is null
+      `;
       return false;
     }
     await tx`delete from companies where id = ${companyId}`;

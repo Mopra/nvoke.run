@@ -293,7 +293,9 @@ export const INBOX_CHECK_PRIORITY = -10;
  * left out where no personal address is valid, and queues a check at low
  * priority for every unchecked role inbox with none on its way (those, and
  * any a stopped run left behind), so they go after the named people and
- * settle through the usual check policy. The search row is locked first,
+ * settle through the usual check policy. A plain words company whose
+ * inboxes were all desks never had fit's second look (needsFit): it gets it
+ * first, and its checks come from the fit job. The search row is locked first,
  * as the worker's check decision does (worker/pipeline.ts decideCheck), so
  * a decision never writes a skip from a stale switch. Off only stops future
  * checks: what was checked stays.
@@ -313,9 +315,23 @@ export async function updateSearch(
     if (update.checkInboxes === true && current.status === 'canceled') return 'canceled';
     if (update.checkInboxes === true) {
       await tx`update emails e set skipped = null where e.search_id = ${id} and ${tx.unsafe(INBOX_WOULD_CHECK)}`;
+      // A crawled plain words company fit never scored (only desks, nobody to check with the switch off) is
+      // scored now, before any of its inboxes is checked and charged: the fit job queues their checks if it
+      // keeps it, and deletes it unchecked if it turns it down. A failed search runs no fit job: checks as is.
+      const gated =
+        current.kind === 'icp' && current.status !== 'failed'
+          ? await tx<{ id: string }[]>`
+              update companies c set fit_state = 'pending'
+              where c.search_id = ${id} and c.fit_state = 'gate' and c.crawl_status <> 'pending'
+                and exists (select 1 from emails e where e.company_id = c.id and ${tx.unsafe(INBOX_PENDING)})
+              returning c.id
+            `
+          : [];
+      await queueFit(tx, id, gated.map((c) => c.id), 0);
       const open = await tx<{ id: string }[]>`
         select e.id from emails e
         where e.search_id = ${id} and ${tx.unsafe(INBOX_PENDING)}
+          and not exists (select 1 from companies c where c.id = e.company_id and c.fit_state = 'pending')
           -- A running check may be deciding on the old switch: a second one costs nothing, it finds the row settled.
           and not exists (
             select 1 from jobs j where j.search_id = ${id} and j.type = 'verify' and j.status = 'queued'
