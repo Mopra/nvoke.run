@@ -90,3 +90,110 @@ export const ToolEmailAuthResponse = z.object({
   }),
 });
 export type ToolEmailAuthResponse = z.infer<typeof ToolEmailAuthResponse>;
+
+/** `POST /v1/tools/find-email`. */
+export const ToolFindEmailRequest = z.object({
+  firstName: z.string().trim().min(1).max(60),
+  lastName: z.string().trim().min(1).max(80),
+  domain: z.string().trim().min(3).max(253),
+  turnstileToken,
+});
+export type ToolFindEmailRequest = z.infer<typeof ToolFindEmailRequest>;
+
+export const ToolFindEmailResponse = z.object({
+  domain: z.string(),
+  firstName: z.string(),
+  lastName: z.string(),
+  /**
+   * `found`: the mail server accepted the address and refused a made up one.
+   * `catch_all`: the server accepts any address, so `email` is the best
+   * guess. `unconfirmed`: the server was not asked (free probe budget used
+   * up) or gave no clear answer; `email` is the best guess. `not_found`:
+   * the server refused every likely address. `no_mail`: the domain takes no
+   * mail. `opted_out`: the domain or the address asked not to be collected.
+   */
+  status: z.enum(['found', 'catch_all', 'unconfirmed', 'not_found', 'no_mail', 'opted_out']),
+  /** The one address for the name asked about, or null. Never anyone else's. */
+  email: z.string().nullable(),
+  /** The format of `email`, like `first.last`. */
+  pattern: z.string().nullable(),
+  /** `domain`: the format was learned from addresses at this domain. `common`: the most common formats. */
+  patternSource: z.enum(['domain', 'common']),
+  /** Likely addresses the mail server refused. */
+  rejected: z.number().int().min(0),
+  reason: z.string().nullable(),
+  mxHost: z.string().nullable(),
+  /** `mailbox`: the mail server was asked. `domain`: only DNS was checked; sign up for the full check. */
+  depth: z.enum(['mailbox', 'domain']),
+});
+export type ToolFindEmailResponse = z.infer<typeof ToolFindEmailResponse>;
+
+/** `POST /v1/tools/mx-lookup`. */
+export const ToolMxLookupRequest = z.object({
+  domain: z.string().trim().min(3).max(253),
+});
+export type ToolMxLookupRequest = z.infer<typeof ToolMxLookupRequest>;
+
+export const ToolMxLookupResponse = z.object({
+  domain: z.string(),
+  /** `ok`: MX records found. `implicit`: no MX, mail goes to the domain's own address. `none`, `null_mx`: no mail. `dns_error`: DNS did not answer. */
+  status: z.enum(['ok', 'implicit', 'none', 'null_mx', 'dns_error']),
+  records: z.array(z.object({ host: z.string(), priority: z.number().int() })),
+  provider: z.object({
+    /** Like `Google Workspace` or `Microsoft 365`. `Self hosted` when the mail server sits on the domain itself. */
+    name: z.string().nullable(),
+    /** `mailbox`: hosts the mailboxes. `gateway`: a filter in front of them. `forwarding`: forwards mail elsewhere. */
+    kind: z.enum(['mailbox', 'gateway', 'forwarding', 'self_hosted', 'unknown']),
+  }),
+});
+export type ToolMxLookupResponse = z.infer<typeof ToolMxLookupResponse>;
+
+/** `POST /v1/tools/catch-all`. */
+export const ToolCatchAllRequest = z.object({
+  domain: z.string().trim().min(3).max(253),
+  turnstileToken,
+});
+export type ToolCatchAllRequest = z.infer<typeof ToolCatchAllRequest>;
+
+export const ToolCatchAllResponse = z.object({
+  domain: z.string(),
+  /**
+   * `catch_all`: the server accepted a made up address. `not_catch_all`: it
+   * refused one. `unknown`: it gave no clear answer, or was not asked
+   * (`depth: domain`). `no_mail`: the domain takes no mail. `opted_out`: the
+   * domain asked not to be checked.
+   */
+  status: z.enum(['catch_all', 'not_catch_all', 'unknown', 'no_mail', 'opted_out']),
+  reason: z.string().nullable(),
+  mxHost: z.string().nullable(),
+  depth: z.enum(['mailbox', 'domain']),
+  /** True when the answer came from a check within the last day. */
+  cached: z.boolean(),
+});
+export type ToolCatchAllResponse = z.infer<typeof ToolCatchAllResponse>;
+
+/** `POST /v1/tools/disposable`. */
+export const ToolDisposableRequest = z.object({
+  /** An address or a bare domain. */
+  input: z.string().trim().min(3).max(320),
+});
+export type ToolDisposableRequest = z.infer<typeof ToolDisposableRequest>;
+
+export const ToolDisposableResponse = z.object({
+  input: z.string(),
+  domain: z.string(),
+  /**
+   * `disposable`: a throwaway mail service. `free`: a free mailbox provider
+   * like Gmail. `business`: a domain of its own. `typo`: a misspelled big
+   * provider. `no_mail`: the domain takes no mail. `invalid`: not an address
+   * or a domain.
+   */
+  verdict: z.enum(['disposable', 'free', 'business', 'typo', 'no_mail', 'invalid']),
+  /** Why it is disposable: the domain is on the list, or its mail server belongs to a listed service. */
+  listed: z.enum(['domain', 'mx']).nullable(),
+  mx: z.object({
+    status: z.enum(['ok', 'implicit', 'none', 'null_mx', 'parked', 'dns_error']),
+    hosts: z.array(z.string()),
+  }),
+});
+export type ToolDisposableResponse = z.infer<typeof ToolDisposableResponse>;

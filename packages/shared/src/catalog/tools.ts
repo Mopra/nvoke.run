@@ -1,6 +1,21 @@
 // The Tools group of the catalog: its endpoints and its error codes.
 
-import { ToolEmailAuthRequest, ToolEmailAuthResponse, ToolExtractEmailsRequest, ToolExtractEmailsResponse, ToolVerifyEmailRequest, ToolVerifyEmailResponse } from '../tools.ts';
+import {
+  ToolCatchAllRequest,
+  ToolCatchAllResponse,
+  ToolDisposableRequest,
+  ToolDisposableResponse,
+  ToolEmailAuthRequest,
+  ToolEmailAuthResponse,
+  ToolExtractEmailsRequest,
+  ToolExtractEmailsResponse,
+  ToolFindEmailRequest,
+  ToolFindEmailResponse,
+  ToolMxLookupRequest,
+  ToolMxLookupResponse,
+  ToolVerifyEmailRequest,
+  ToolVerifyEmailResponse,
+} from '../tools.ts';
 import type { Endpoint } from './types.ts';
 
 export const toolEndpoints: Endpoint[] = [
@@ -48,6 +63,66 @@ export const toolEndpoints: Endpoint[] = [
     response: ToolEmailAuthResponse,
     errors: ['invalid_request', 'rate_limited'],
     example: { domain: 'example.com' },
+  },
+  {
+    id: 'toolFindEmail',
+    method: 'POST',
+    path: '/v1/tools/find-email',
+    group: 'Tools',
+    summary: 'Find one person’s work email, free',
+    description:
+      'The free email finder on nvoke.run/tools. Ranks the likely addresses for one name at one domain, by the format nvoke has seen at that domain or else the most common formats, then asks the mail server about them in one session with a made up address first, so a catch-all domain is not mistaken for a hit. Returns only the address for the name asked about. Past the small free probe budget the best guess comes back `unconfirmed` with `depth: domain`. Webmail domains are refused. Rate limited per IP and per day.',
+    auth: 'public',
+    body: ToolFindEmailRequest,
+    status: 200,
+    response: ToolFindEmailResponse,
+    errors: ['invalid_request', 'rate_limited', 'captcha_failed', 'busy'],
+    example: { firstName: 'Jane', lastName: 'Doe', domain: 'example.com' },
+  },
+  {
+    id: 'toolCatchAll',
+    method: 'POST',
+    path: '/v1/tools/catch-all',
+    group: 'Tools',
+    summary: 'Check if a domain accepts any address, free',
+    description:
+      'The free catch-all checker on nvoke.run/tools. Asks the domain’s mail server about one made up address and hangs up: accepted means catch-all. Answers are remembered for a day. Past the small free probe budget it answers `unknown` with `depth: domain`. Rate limited per IP and per day.',
+    auth: 'public',
+    body: ToolCatchAllRequest,
+    status: 200,
+    response: ToolCatchAllResponse,
+    errors: ['invalid_request', 'rate_limited', 'captcha_failed', 'busy'],
+    example: { domain: 'example.com' },
+  },
+  {
+    id: 'toolMxLookup',
+    method: 'POST',
+    path: '/v1/tools/mx-lookup',
+    group: 'Tools',
+    summary: 'Look up MX records and the email provider, free',
+    description:
+      'The free MX lookup on nvoke.run/tools. DNS only: the MX records by priority and who runs them (Google Workspace, Microsoft 365, a security gateway, self hosted). Rate limited per IP.',
+    auth: 'public',
+    body: ToolMxLookupRequest,
+    status: 200,
+    response: ToolMxLookupResponse,
+    errors: ['invalid_request', 'rate_limited'],
+    example: { domain: 'example.com' },
+  },
+  {
+    id: 'toolDisposable',
+    method: 'POST',
+    path: '/v1/tools/disposable',
+    group: 'Tools',
+    summary: 'Check if an address or domain is disposable, free',
+    description:
+      'The free disposable email checker on nvoke.run/tools. The domain and its mail servers against the disposable lists the verifier uses, plus free mailbox providers, misspelled providers and MX records. No SMTP. Rate limited per IP.',
+    auth: 'public',
+    body: ToolDisposableRequest,
+    status: 200,
+    response: ToolDisposableResponse,
+    errors: ['invalid_request', 'rate_limited'],
+    example: { input: 'someone@mailinator.com' },
   },
 ];
 

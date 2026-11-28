@@ -11,18 +11,34 @@
 // The extractor reads one domain with the pipeline's crawler (robots.txt on
 // every hop, opt-outs honored), answers from the shared crawl cache when it
 // can, and shows anonymous users only generic role addresses.
+//
+// The email finder and the catch-all checker probe SMTP too, through the
+// same verifier and the same daily probe budget as the verifier. The MX
+// lookup and the disposable checker read DNS only.
 
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import type { Sql } from 'postgres';
 import {
+  ToolCatchAllRequest,
+  ToolDisposableRequest,
   ToolEmailAuthRequest,
   ToolExtractEmailsRequest,
+  ToolFindEmailRequest,
+  ToolMxLookupRequest,
   ToolVerifyEmailRequest,
+  type ToolCatchAllResponse,
+  type ToolDisposableResponse,
   type ToolEmailAuthResponse,
   type ToolExtractEmailsResponse,
+  type ToolFindEmailResponse,
+  type ToolMxLookupResponse,
   type ToolVerifyEmailResponse,
 } from '@nvoke/shared';
 import { checkEmailAuth, type AuthDns } from '../../tools/email-auth.js';
+import { CatchAllMemory, catchAllOutcome, catchAllProbeGroups } from '../../tools/catch-all.js';
+import { checkDisposable } from '../../tools/disposable.js';
+import { DOMAIN_ONLY, FINDER_MAX_RCPT, GATE_REASONS, finderCandidates, finderOutcome, knownPattern } from '../../tools/finder.js';
+import { mxLookup } from '../../tools/mx-lookup.js';
 import type { TurnstileCheck } from '../../tools/turnstile.js';
 import { fixedWindowLimiter } from '../../privacy/rate-limit.js';
 import { cachedCrawl, isCacheable, recordCrawl } from '../../leads/domain-cache.js';
@@ -30,7 +46,7 @@ import { isWebmailDomain, normalizeDomain } from '../../leads/domain.js';
 import { normalizeEmail } from '../../leads/extract.js';
 import { isAddressSuppressed, isDomainSuppressed, suppressedAddresses } from '../../leads/suppression.js';
 import type { CrawlResult } from '../../leads/crawl.js';
-import type { VerifyResult } from '../../leads/verify/index.js';
+import type { DomainProbe, ProbeCandidate, VerifyResult } from '../../leads/verify/index.js';
 import { createToolsDeps } from '../../tools/deps.js';
 import type { RouteContext } from './context.js';
 
@@ -41,9 +57,20 @@ export interface ToolLimits {
   verifyPerIp: { max: number; windowMs: number };
   extractPerIp: { max: number; windowMs: number };
   authPerIp: { max: number; windowMs: number };
+  findPerIp: { max: number; windowMs: number };
+  catchAllPerIp: { max: number; windowMs: number };
+  /** The MX lookup and the disposable checker together: DNS only. */
+  dnsPerIp: { max: number; windowMs: number };
   /** Verifier requests a day, all clients together. */
   verifyPerDay: number;
-  /** Of those, how many may open an SMTP connection. The rest are checked by DNS. */
+  /** Finder requests a day, all clients together. */
+  findPerDay: number;
+  /** Catch-all checks a day, all clients together; remembered answers do not count. */
+  catchAllPerDay: number;
+  /**
+   * SMTP sessions a day for the verifier, the finder and the catch-all
+   * checker together. Past it they answer from the cache and DNS.
+   */
   probesPerDay: number;
   /** Fresh crawls a day; cache hits do not count. */
   extractPerDay: number;
@@ -55,7 +82,12 @@ export const DEFAULT_TOOL_LIMITS: ToolLimits = {
   verifyPerIp: { max: 10, windowMs: HOUR },
   extractPerIp: { max: 5, windowMs: HOUR },
   authPerIp: { max: 30, windowMs: HOUR },
+  findPerIp: { max: 10, windowMs: HOUR },
+  catchAllPerIp: { max: 10, windowMs: HOUR },
+  dnsPerIp: { max: 30, windowMs: HOUR },
   verifyPerDay: 1_000,
+  findPerDay: 500,
+  catchAllPerDay: 500,
   probesPerDay: 300,
   extractPerDay: 300,
   extractConcurrent: 3,
@@ -68,7 +100,7 @@ export interface ToolsRoutesOptions {
   /** Lazily returns the pool, so the API boots without a database. */
   getSql: () => Sql;
   /** `full` may probe SMTP (within its own per minute share); `lite` stops at DNS. */
-  verifier: { full: { verify(address: string): Promise<VerifyResult> }; lite: { verify(address: string): Promise<VerifyResult> } };
+  verifier: { full: ToolVerifier; lite: ToolVerifier };
   /** Crawls one site for the extractor; production guards it to public addresses. */
   crawl: (website: string, domain: string, signal: AbortSignal) => Promise<CrawlResult>;
   authDns?: AuthDns;
@@ -78,8 +110,11 @@ export interface ToolsRoutesOptions {
   now?: () => Date;
 }
 
-/** Reasons that mean the mailbox was not asked: no probe budget, probing off or port 25 blocked. */
-const DOMAIN_ONLY = new Set(['mx_only', 'mx_only_port25_blocked', 'smtp_paced', 'smtp_throttled']);
+/** The parts of the Verifier the tools use. */
+export interface ToolVerifier {
+  verify(address: string): Promise<VerifyResult>;
+  probeDomain(domain: string, groups: ProbeCandidate[][], opts?: { maxRcpt?: number }): Promise<DomainProbe>;
+}
 
 export const toolsRoutes: FastifyPluginAsync<ToolsRoutesOptions> = async (app, opts) => {
   const limits = { ...DEFAULT_TOOL_LIMITS, ...opts.limits };
@@ -88,13 +123,19 @@ export const toolsRoutes: FastifyPluginAsync<ToolsRoutesOptions> = async (app, o
     verify: fixedWindowLimiter(limits.verifyPerIp.max, limits.verifyPerIp.windowMs),
     extract: fixedWindowLimiter(limits.extractPerIp.max, limits.extractPerIp.windowMs),
     auth: fixedWindowLimiter(limits.authPerIp.max, limits.authPerIp.windowMs),
+    find: fixedWindowLimiter(limits.findPerIp.max, limits.findPerIp.windowMs),
+    catchAll: fixedWindowLimiter(limits.catchAllPerIp.max, limits.catchAllPerIp.windowMs),
+    dns: fixedWindowLimiter(limits.dnsPerIp.max, limits.dnsPerIp.windowMs),
   };
   const daily = {
     verify: fixedWindowLimiter(limits.verifyPerDay, DAY),
+    find: fixedWindowLimiter(limits.findPerDay, DAY),
+    catchAll: fixedWindowLimiter(limits.catchAllPerDay, DAY),
     probes: fixedWindowLimiter(limits.probesPerDay, DAY),
     extract: fixedWindowLimiter(limits.extractPerDay, DAY),
   };
   let crawling = 0;
+  const catchAllMemory = new CatchAllMemory(() => now().getTime());
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof Error && err.message === 'DATABASE_URL is not set') {
@@ -181,7 +222,92 @@ export const toolsRoutes: FastifyPluginAsync<ToolsRoutesOptions> = async (app, o
     if (!domain) return reply.code(400).send({ error: 'invalid_request' });
     return checkEmailAuth(domain, opts.authDns);
   });
+
+  app.post('/find-email', async (req, reply): Promise<ToolFindEmailResponse | void> => {
+    if (!perIp.find.take(req.ip)) return reply.code(429).send({ error: 'rate_limited' });
+    const parsed = ToolFindEmailRequest.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_request', details: parsed.error.issues });
+    const domain = toolDomain(parsed.data.domain);
+    // A name at Gmail is a private mailbox, not a work address.
+    if (!domain || isWebmailDomain(domain)) return reply.code(400).send({ error: 'invalid_request' });
+    const person = { firstName: parsed.data.firstName, lastName: parsed.data.lastName };
+    if (!(await human(parsed.data.turnstileToken, req.ip))) return reply.code(403).send({ error: 'captcha_failed' });
+
+    const sql = opts.getSql();
+    const answer = { domain, ...person };
+    const optedOut = { status: 'opted_out' as const, email: null, pattern: null, rejected: 0, reason: null, mxHost: null, depth: 'domain' as const };
+    if (await isDomainSuppressed(sql, domain)) return { ...answer, ...optedOut, patternSource: 'common' };
+    const pattern = await knownPattern(sql, domain);
+    const patternSource = pattern ? ('domain' as const) : ('common' as const);
+    const ranked = finderCandidates(person, pattern).map((c) => ({ address: `${c.local}@${domain}`, pattern: c.pattern }));
+    // A name with no letters a mail server takes gives nothing to try.
+    if (ranked.length === 0) return reply.code(400).send({ error: 'invalid_request' });
+    const blocked = await suppressedAddresses(sql, ranked.map((c) => c.address));
+    const allowed = ranked.filter((c) => !blocked.has(c.address));
+    if (allowed.length === 0) return { ...answer, ...optedOut, patternSource };
+    if (!daily.find.take('all')) return reply.code(429).send({ error: 'busy' });
+
+    const probed = daily.probes.take('all');
+    let probe: Pick<DomainProbe, 'catchAll' | 'results' | 'reason' | 'mxHost'>;
+    if (probed) {
+      const groups = [allowed.map((c) => ({ address: c.address, tag: c.pattern }))];
+      const maxRcpt = pattern ? FINDER_MAX_RCPT.knownPattern : FINDER_MAX_RCPT.unknownPattern;
+      probe = await opts.verifier.full.probeDomain(domain, groups, { maxRcpt });
+    } else {
+      // No probe budget left: earlier answers from the shared cache, else DNS only.
+      const results = await Promise.all(allowed.map((c) => opts.verifier.lite.verify(c.address)));
+      const gate = results.find((r) => GATE_REASONS.has(r.reason));
+      probe = { catchAll: null, results, reason: gate?.reason ?? null, mxHost: results[0]?.mxHost ?? null };
+    }
+    return { ...answer, patternSource, ...finderOutcome(allowed, probe, probed) };
+  });
+
+  app.post('/catch-all', async (req, reply): Promise<ToolCatchAllResponse | void> => {
+    if (!perIp.catchAll.take(req.ip)) return reply.code(429).send({ error: 'rate_limited' });
+    const parsed = ToolCatchAllRequest.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_request', details: parsed.error.issues });
+    const domain = toolDomain(parsed.data.domain);
+    if (!domain) return reply.code(400).send({ error: 'invalid_request' });
+    if (!(await human(parsed.data.turnstileToken, req.ip))) return reply.code(403).send({ error: 'captcha_failed' });
+
+    if (await isDomainSuppressed(opts.getSql(), domain)) {
+      return { domain, status: 'opted_out', reason: null, mxHost: null, depth: 'domain', cached: false };
+    }
+    const remembered = catchAllMemory.get(domain);
+    if (remembered) return { domain, ...remembered, cached: true };
+    if (!daily.catchAll.take('all')) return reply.code(429).send({ error: 'busy' });
+
+    const probed = daily.probes.take('all');
+    // With probing, one session that asks about a made up address and stops; without, DNS only.
+    const probe = probed
+      ? await opts.verifier.full.probeDomain(domain, catchAllProbeGroups(domain), { maxRcpt: 1 })
+      : await opts.verifier.lite.probeDomain(domain, []);
+    const outcome = catchAllOutcome(probe, probed);
+    catchAllMemory.set(domain, outcome);
+    return { domain, ...outcome, cached: false };
+  });
+
+  app.post('/mx-lookup', async (req, reply): Promise<ToolMxLookupResponse | void> => {
+    if (!perIp.dns.take(req.ip)) return reply.code(429).send({ error: 'rate_limited' });
+    const parsed = ToolMxLookupRequest.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_request', details: parsed.error.issues });
+    const domain = toolDomain(parsed.data.domain);
+    if (!domain) return reply.code(400).send({ error: 'invalid_request' });
+    return mxLookup(domain, opts.authDns);
+  });
+
+  app.post('/disposable', async (req, reply): Promise<ToolDisposableResponse | void> => {
+    if (!perIp.dns.take(req.ip)) return reply.code(429).send({ error: 'rate_limited' });
+    const parsed = ToolDisposableRequest.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_request', details: parsed.error.issues });
+    return checkDisposable(parsed.data.input, opts.authDns);
+  });
 };
+
+/** A typed-in domain, or the domain of a typed-in address, normalized. */
+function toolDomain(raw: string): string | null {
+  return normalizeDomain(raw.toLowerCase().replace(/^.*@/, ''));
+}
 
 /** Test overrides for the free tools. */
 export interface ToolsOverrides {
