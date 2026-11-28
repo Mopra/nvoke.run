@@ -4,7 +4,7 @@ Everything for nvoke's public launch and free listings, ready to paste. Work thr
 
 Checked on 2026-11-29. Directory facts come from each site's own pages where they loaded, else from search results. "Unconfirmed" means neither settled it. Subreddit rules were read from each sub's rules page the same day.
 
-Nothing here has been submitted or posted.
+What has been submitted so far is in the submission log at the end.
 
 ## 0. Before you submit anything
 
@@ -366,3 +366,22 @@ Day 1 is the first Monday you start. Launches never share a day. Slow queues go 
 | **7 Sun** | r/microsaas. r/indiehackers (Self Promotion flair). Lachief and the badge directories, if you said yes to badges. TinyLaunch. | Spreads the Reddit posts over two days so they do not look like a blast. |
 
 After the week: answer every G2, Capterra and AlternativeTo approval mail the day it arrives, ask the first 10 paying users for a G2 review (G2 needs about 10 to show you on its grid), and r/EntrepreneurRideAlong the week after.
+
+## Submission log
+
+Done on Sunday 2026-11-29 by an agent in the owner's browser profile, one site at a time, in the order of section 5, day 1. Nothing was paid, no fast track was picked and no newsletter was opted into. Copy is the master set in section 3. Contact address used: hello@nvoke.run. Vendor name, where a form asked: Pradsgaard Labs. Screenshots of nvoke.run and nvoke.run/tools are in the agent's scratchpad; where a site took an image by URL it got `https://nvoke.run/apple-icon.png`, `https://nvoke.run/icon.svg` or `https://nvoke.run/opengraph-image`. The browser tools cannot upload a local file, so any site that wanted a file upload only got what a URL could give it.
+
+| Site | Status | Date | What the owner must do |
+|---|---|---|---|
+| AlternativeTo | Submitted, normal queue | 2026-11-29 | Nothing now. Signed in with GitHub (the Google login is not linked to the account). Listed as freemium, $9 to $199 a month, Windows, Mac, Linux, Online, SaaS, by Pradsgaard Labs. Hunter, Apollo.io, Snov.io, NeverBounce and ZeroBounce were suggested as alternatives in the same flow. Queue is long; the $15 priority review was declined. Add real product screenshots on the app's edit page (only the OG image is there). After approval, do the per-site step in section 3 on the competitor pages if the links did not stick. |
+| SaaSHub | Skipped | 2026-11-29 | The submit page asks AI agents to have the human submit. Submit at saashub.com/services/submit yourself, signed up with an @nvoke.run address, and list the competitors from section 3. |
+| G2 | Submitted, profile approved | 2026-11-29 | Signed in with Google. G2 says the profile goes live within minutes and it assigns categories. Admin access was not requested because it needs a business phone number: request it from the product profile, ideally logged in with an @nvoke.run address. Add screenshots and a LinkedIn page there. |
+| Capterra, GetApp, Software Advice | Pending verification | 2026-11-29 | Capterra's vendor signup now goes through the same G2 form, and cross publishing to all three was left on. G2 says those listings need verification and that cross publishing needs a business email on the product's domain. Watch the Gmail inbox for G2's mail, and log in to G2 with an @nvoke.run address if it asks. |
+| SourceForge | Skipped | 2026-11-29 | The form requires a logo file upload (no URL field). Submit at sourceforge.net/software/vendors/new with `apps/site/app/apple-icon.png`, hello@nvoke.run, category Lead Generation, starting price $9, free version yes, platforms SaaS, Windows, Mac, Linux. |
+| SoftwareSuggest | Skipped | 2026-11-29 | The free listing form requires a phone number. Fill it at softwaresuggest.com/vendors ("Create a Free Listing"). |
+| Startup Stash | Skipped | 2026-11-29 | No free route any more: plans are $299 and $599, the cheapest path is a $9 editor review. Drop it from the list unless you want to pay. |
+| Uneed | Draft saved, not scheduled | 2026-11-29 | The free line allows one product at a time and Horadric already holds it (launches 2027-03-03). nvoke is saved with section 3 copy at uneed.best/edit/waiting-line/82261. Schedule it on the free line after Horadric launches, or pay to skip. |
+| Launching Next | Submitted, free queue | 2026-11-29 | Nothing now. Estimated wait about 4 months; the $99 fast track was declined. Funding was answered "None of these" and marketing budget "$0"; the publish mail goes to hello@nvoke.run. |
+| Crunchbase | Skipped | 2026-11-29 | No Crunchbase account exists for the owner's Google login. Register at crunchbase.com, then "Create profile" with the industries in section 3. |
+| F6S | Pending email confirmation | 2026-11-29 | Signing in with Google created an F6S account that now waits for a code sent to the owner's Gmail. Enter it at f6s.com, then add the company profile. |
+| Startupbase | Draft saved, not in queue | 2026-11-29 | Signed in with Google, which created a Startupbase account (username mortenprads). The listing at startupbase.io/submissions/nvoke is 100% complete. The free queue unlocks only after you upvote 3 launches and leave 1 comment or review; the agent did not post as you. Then click "Join the standard queue" (10+ weeks) or add the badge for the 4 to 5 week queue (section 0, item 4). |
