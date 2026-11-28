@@ -128,11 +128,11 @@ describe('nameFromLocal', () => {
 
   it('names a lone first name after a known person, a founder the source named or one the site printed', () => {
     const founders = [
-      { firstName: 'Kamran', lastName: '' },
+      { firstName: 'Zarek', lastName: '' },
       { firstName: 'Nikhil', lastName: 'Rao' },
     ];
-    expect(nameFromLocal('kamran')).toBeNull();
-    expect(nameFromLocal('kamran', founders)).toEqual({ firstName: 'Kamran', lastName: '' });
+    expect(nameFromLocal('zarek')).toBeNull();
+    expect(nameFromLocal('zarek', founders)).toEqual({ firstName: 'Zarek', lastName: '' });
     expect(nameFromLocal('Nikhil+hn', founders)).toEqual({ firstName: 'Nikhil', lastName: 'Rao' });
     // Two known people share it: the first name only.
     expect(nameFromLocal('nikhil', [...founders, { firstName: 'Nikhil', lastName: 'Shah' }])).toEqual({ firstName: 'Nikhil', lastName: '' });
@@ -145,6 +145,17 @@ describe('nameFromLocal', () => {
     expect(nameFromLocal('joe')).toEqual({ firstName: 'Joe', lastName: '' });
     expect(nameFromLocal('max')).toEqual({ firstName: 'Max', lastName: '' });
     for (const local of ['jo', 'zork', 'euspell', 'x']) expect(nameFromLocal(local), local).toBeNull();
+  });
+
+  it('names the founder handles of the buyer list campaign', () => {
+    for (const local of ['johnny', 'milo', 'nikhil', 'sagar', 'sami', 'sid', 'sohil', 'taerim', 'andras', 'miha', 'pontus']) {
+      expect(nameFromLocal(local)?.firstName, local).toBe(local.charAt(0).toUpperCase() + local.slice(1));
+    }
+    expect(nameFromLocal('andras.szigethy')).toEqual({ firstName: 'Andras', lastName: 'Szigethy' });
+    expect(nameFromLocal('pontus.e.oberg')).toEqual({ firstName: 'Pontus', lastName: 'Oberg' });
+    // Only a single letter between two names drops out.
+    expect(nameFromLocal('anna.berg.dk')).toBeNull();
+    expect(nameFromLocal('a.e.berg')).toBeNull();
   });
 
   it('never names a role inbox, even when a known person is called that', () => {

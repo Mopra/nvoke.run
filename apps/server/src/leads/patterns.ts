@@ -322,12 +322,14 @@ function loneName(local: string, printed: NamedPerson[]): NamedPerson | null {
  * A lone first name (max@) gives that first name only when it is a known
  * person's (then with their last name, see loneName) or a common first
  * name, with lastName ''. Role words, a double first name (anne-marie@,
- * hans-peter@) or initials give nothing. A name read this way never
+ * hans-peter@) or initials give nothing; a middle initial (pontus.e.oberg@)
+ * drops out. A name read this way never
  * teaches a domain its pattern (worker/people-job.ts learns only from
  * printed people).
  */
 export function nameFromLocal(localPart: string, printed: NamedPerson[] = []): NamedPerson | null {
-  const local = localPart.toLowerCase().split('+')[0] ?? '';
+  // A middle initial between the two names drops out: pontus.e.oberg@ reads as pontus.oberg@.
+  const local = (localPart.toLowerCase().split('+')[0] ?? '').replace(/^([a-z]{2,20})\.[a-z]\.([a-z]{2,25})$/, '$1.$2');
   if (LONE_LOCAL.test(local)) return loneName(local, printed);
   const m = NAME_LOCAL.exec(local);
   if (!m) return null;

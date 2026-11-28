@@ -205,7 +205,19 @@ const FIRST_NAMES: ReadonlySet<string> = new Set(
   chloe megan holly abigail molly jenny katie becky jo jamie toby ollie freddie archie alfie harvey reece kyle shaun dale
   julien antoine guillaume mathieu thibault camille manon chloe lucie pauline marion aurelie celine sandrine nathalie
   jesus alejandro pablo raul sergio alberto fernando ignacio lucia marta paula irene cristina silvia beatriz
-  marco luca matteo andrea francesco alessandro lorenzo stefano federico chiara francesca giulia elena sara`
+  marco luca matteo andrea francesco alessandro lorenzo stefano federico chiara francesca giulia elena sara
+  johnny milo jake luke nate zach zack evan owen ethan logan blake cody brett jared seth caleb isaac levi ezra jesse pete ted
+  teddy dave liz meg sid sami
+  nikhil sagar sohil rahul rohan arjun amit ankit anil ajay akash aditya abhishek deepak gaurav karan kunal manish mohit neha
+  nitin pooja pranav prateek priya rajesh ravi rishi sachin sanjay saurabh shreya siddharth suresh tarun varun vikram vivek
+  vishal aman arun ananya ashish dhruv ishaan kabir kiran krishna mayank naveen pankaj rakesh ramesh sameer sandeep sunil
+  tanmay vijay vinay ahmed omar hassan karim khalid mohammed muhammad mustafa yusuf fatima layla leila tariq zain bilal faisal
+  imran kamran rami yousef
+  taerim jiho minjun seojun hyun jisoo yuki kenji hiroshi takashi haruto daiki kenta akira yuto
+  andras balazs gabor laszlo zoltan istvan tamas attila bence zsolt csaba levente
+  miha matej jure nejc tadej ivan ivana milan nikola dragan goran marija jelena
+  pontus axel linus hampus gustaf ebba elsa linnea mattias fredrik niklas joakim petter ludvig isak
+  mikko antti juha jukka ville lauri aleksi heikki`
     .split(/\s+/)
     .filter(Boolean),
 );
