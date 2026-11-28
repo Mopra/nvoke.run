@@ -14,6 +14,7 @@ import { registerMcp } from './mcp.js';
 import { registerMe } from './me.js';
 import { registerMeta } from './meta.js';
 import { registerPrivacy } from './privacy.js';
+import { registerPublicLists, type PublicListsOverrides } from './public-lists.js';
 import { registerSearchKey } from './search-key.js';
 import { registerSending, type SendingOverrides } from './sending.js';
 import { registerSiteProfile, registerSiteShot, type SiteProfileOverrides } from './site-profile.js';
@@ -29,7 +30,8 @@ export type RouteOverrides = AgentsOverrides &
   AiKeyOverrides &
   SendingOverrides &
   ToolsOverrides &
-  EmailFormatsOverrides;
+  EmailFormatsOverrides &
+  PublicListsOverrides;
 
 /** Order matters: Fastify registers in this order. The public routes come last. */
 export const routes: RouteRegistrar<RouteOverrides>[] = [
@@ -54,4 +56,5 @@ export const routes: RouteRegistrar<RouteOverrides>[] = [
   registerPrivacy,
   registerTools,
   registerEmailFormats,
+  registerPublicLists,
 ];

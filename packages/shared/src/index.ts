@@ -4,6 +4,7 @@ export * from './api.ts';
 export * from './catalog.ts';
 export * from './drops.ts';
 export * from './leads.ts';
+export * from './lead-lists.ts';
 export * from './lists.ts';
 export * from './local-crawl.ts';
 export * from './plans.ts';

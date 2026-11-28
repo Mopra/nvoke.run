@@ -4,6 +4,7 @@ import { apiKeyEndpoints, apiKeyErrors } from './catalog/api-keys.ts';
 import { authErrors, rateErrors, requestErrors, serverErrors } from './catalog/common.ts';
 import { dropEndpoints, dropErrors, dropTools } from './catalog/drops.ts';
 import { leadEndpoints, leadErrors, leadTools } from './catalog/leads.ts';
+import { leadListEndpoints } from './catalog/lead-lists.ts';
 import { metaEndpoints } from './catalog/meta.ts';
 import { privacyEndpoints } from './catalog/privacy.ts';
 import { searchChangeTools, searchEndpoints, searchErrors, searchTools } from './catalog/searches.ts';
@@ -38,6 +39,7 @@ export const ENDPOINTS: Endpoint[] = [
   ...privacyEndpoints,
   ...toolEndpoints,
   ...emailFormatEndpoints,
+  ...leadListEndpoints,
   ...metaEndpoints,
 ];
 
