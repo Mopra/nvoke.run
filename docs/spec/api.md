@@ -23,6 +23,7 @@
 - `POST /v1/local-crawl/claim` and `POST /v1/local-crawl/results`: see [Local render crawl](local-render-crawl.md).
 - `POST /v1/privacy/opt-out` (public, rate limited) with `{ email }` or `{ domain }` suppresses it at once and deletes matching data. No confirmation step. Always returns `{ ok: true }`, so it cannot be used to test whether nvoke holds an address. Schema in `packages/shared/src/privacy.ts`.
 - `POST /v1/tools/verify-email`, `POST /v1/tools/extract-emails`, `POST /v1/tools/email-auth` (public, rate limited): see [Free tools](free-tools.md).
+- `GET /v1/email-formats`, `GET /v1/email-formats/:domain` (public, read only): see [Email format pages](email-format-pages.md).
 
 Outside `/v1`: `GET /site-shots/<token>.jpg` (public, a site profile screenshot), `POST /mcp` (the MCP server), `/.well-known/oauth-protected-resource[/mcp]` and `/.well-known/oauth-authorization-server` (OAuth discovery for MCP clients), and `POST /webhooks/clerk` takes Clerk Billing events (signed with `CLERK_WEBHOOK_SIGNING_SECRET`) and re-reads the paying user's plan.
 

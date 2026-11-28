@@ -22,5 +22,6 @@ One file per area in `docs/spec/`. Read the one you touch; edit it in place.
 - [Web app](spec/web-app.md): The screens of the web app at nvoke.run/app.
 - [Website](spec/website.md): The pages of nvoke.run.
 - [Free tools](spec/free-tools.md): The public verifier, extractor and SPF and DMARC checker, and their limits.
+- [Email format pages](spec/email-format-pages.md): Per company address patterns at /email-format: evidence, threshold, privacy and the public API.
 - [Organic search](spec/seo.md): Page families that bring search and AI traffic, and the rules that keep them from being punished.
 - [Privacy](spec/privacy.md): Positioning, legal basis, collection, suppression, retention and rights.
