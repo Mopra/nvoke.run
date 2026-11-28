@@ -30,7 +30,7 @@ const CONTENT: Record<Competitor['slug'], Content> = {
       'You can connect your own email accounts and run outreach from the same place.',
     ],
     weWin: [
-      'You pay for verified emails only. Invalid, risky, catch-all and unknown results are free, and an address you already paid for is never charged twice.',
+      'You pay for verified emails only. Invalid, risky, catch-all and unknown results are free, and an address you already paid for is not charged again for 12 months.',
       'Every feature is on every plan, including the API and the MCP server for AI agents. The plan only sets the monthly allowance.',
       'Emails come from the company’s own website and are checked with its mail server.',
       'In your browser with nothing to install, or as nvoke Desktop if you want hotkeys and a local copy.',
@@ -154,7 +154,11 @@ export default async function VsPage({ params }: { params: Promise<{ slug: strin
       <section aria-labelledby="vs-title" className="pt-20 pb-20 sm:pt-32 sm:pb-28">
         <nav aria-label="Breadcrumb">
           <ol className="cap flex items-center gap-2 text-muted-foreground">
-            <li>Compare</li>
+            <li>
+              <Link href="/vs" className="hover:text-foreground">
+                Compare
+              </Link>
+            </li>
             <li aria-hidden="true">/</li>
             <li aria-current="page" className="text-primary">
               vs {c.name}

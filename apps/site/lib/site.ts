@@ -1,6 +1,6 @@
 export const site = {
   name: 'nvoke',
-  tagline: 'Find companies. Get emails that actually work.',
+  tagline: 'Find companies. Get emails that work.',
   description:
     'nvoke finds companies, reads their own websites and checks every email with the mail server. In your browser, nothing to install, and as nvoke Desktop for Windows, macOS and Linux.',
   url: process.env['NEXT_PUBLIC_SITE_URL'] ?? 'https://nvoke.run',

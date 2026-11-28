@@ -9,6 +9,7 @@ const ROUTES: { path: string; priority: number }[] = [
   { path: '/tools/email-verifier', priority: 0.7 },
   { path: '/tools/website-email-extractor', priority: 0.7 },
   { path: '/tools/spf-dmarc-checker', priority: 0.7 },
+  { path: '/vs', priority: 0.7 },
   { path: '/vs/hunter', priority: 0.7 },
   { path: '/vs/snov', priority: 0.7 },
   { path: '/vs/apollo', priority: 0.7 },

@@ -68,7 +68,7 @@ export default function PricingPage() {
           <div>
             <RevealHeading id="counts-title" className="text-headline font-light" lines={['Only valid counts.']} />
             <p className="mt-5 max-w-sm text-lede text-pretty text-muted-foreground">
-              Invalid, risky, catch-all and unknown are free. An address you paid for never counts twice.
+              Invalid, risky, catch-all and unknown are free. An address you paid for is not charged again for 12 months.
             </p>
           </div>
           <ChargeDemo />

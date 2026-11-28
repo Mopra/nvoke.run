@@ -59,6 +59,6 @@ export function toolOpenGraph(title: string, description: string, url: string) {
     url,
     type: 'website' as const,
     siteName: 'nvoke',
-    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'nvoke: Find companies. Get emails that actually work.' }],
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'nvoke: Find companies. Get emails that work.' }],
   };
 }

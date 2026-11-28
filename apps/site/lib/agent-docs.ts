@@ -16,6 +16,8 @@ import {
 } from '@nvoke/shared';
 import { ICP_WEIGHT_TIMES } from '@/lib/app/desktop';
 import { site } from '@/lib/site';
+import { tools } from '@/lib/tools';
+import { COMPETITORS } from '@/lib/vs';
 import { urls } from '@/lib/docs';
 
 function toolArgs(input: z.ZodObject): string {
@@ -140,6 +142,18 @@ Pay only for verified emails: ${PLANS.free.emailsPerMonth} a month free, plans f
 - [Home](${site.url}/): what nvoke does
 - [For agents](${site.url}/agents): the API, MCP and agent sign-up in one page
 - [Pricing](${site.url}/pricing): the plan ladder
+
+## Free tools
+
+- [Free email tools](${site.url}/tools): no sign-up, a few checks an hour
+${tools.map((t) => `- [${t.name}](${site.url}${t.href}): ${t.description}`).join('\n')}
+
+## Comparisons
+
+- [nvoke vs the rest](${site.url}/vs): price calculators and where each tool wins
+${Object.values(COMPETITORS)
+  .map((c) => `- [nvoke vs ${c.name}](${site.url}/vs/${c.slug}): what your volume costs on each`)
+  .join('\n')}
 
 ## Optional
 
