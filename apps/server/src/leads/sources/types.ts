@@ -18,6 +18,19 @@ export interface FoundCompany {
   /** The search result's title and description, when a web search found it: read by fit scoring, not stored. */
   title?: string;
   snippet?: string;
+  /**
+   * People the source itself names, such as the founders a launch post
+   * introduces ("we're Anna and Ben"). The pipeline keeps them as people of
+   * the company, so their addresses are guessed and verified like printed ones.
+   */
+  people?: FoundPerson[];
+}
+
+export interface FoundPerson {
+  firstName: string;
+  lastName?: string;
+  /** For example "Founder" or "Co-founder". */
+  title?: string;
 }
 
 export interface SourceContext {
