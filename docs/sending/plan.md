@@ -506,7 +506,9 @@ One folder, one file per job:
 - `poller.ts`: the IMAP tick. Every 3 minutes per active mailbox, fetch
   messages after `last_uid` in INBOX (and the spam folder, to catch replies
   filtered there). Classify each with `classify.ts`, write `messages`, update
-  the lead.
+  the lead. A refused login pauses the mailbox only after 3 refusals in a
+  row over 10 minutes or more, since providers now and then refuse a good
+  password once.
 - `classify.ts`: pure. Bounce if it is a delivery status report or from a
   mailer daemon (parse `Final-Recipient` and the status code; 5.x.x is a
   hard bounce). Auto reply if `Auto-Submitted` is not `no`, or

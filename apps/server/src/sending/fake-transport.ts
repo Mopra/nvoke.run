@@ -17,6 +17,8 @@ export interface FakeTransport {
   /** Answers for the next sends, taken in order. Empty: ok. */
   nextSend: SendResult[];
   checkResult: CheckResult;
+  /** Errors the next polls throw, taken in order. Empty: the poll reads `inbox`. */
+  pollErrors: unknown[];
   /** Addresses of the mailboxes that were opened, one entry per factory call. */
   opened: string[];
 }
@@ -27,6 +29,7 @@ export function createFakeTransport(): FakeTransport {
     inbox: [],
     nextSend: [],
     checkResult: { ok: true },
+    pollErrors: [],
     opened: [],
     factory: (creds: MailboxCredentials) => {
       fake.opened.push(creds.address);
@@ -37,6 +40,7 @@ export function createFakeTransport(): FakeTransport {
           return result;
         },
         async poll(state: PollState) {
+          if (fake.pollErrors.length > 0) throw fake.pollErrors.shift();
           const next: PollState = { ...state };
           const messages = fake.inbox.filter((m) => {
             const seen = state[m.folder]?.lastUid ?? 0;

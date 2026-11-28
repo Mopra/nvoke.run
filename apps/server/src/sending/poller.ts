@@ -69,13 +69,33 @@ export async function pollTick(deps: PollDeps, now: Date = new Date()): Promise<
       await pollMailbox(deps, mailbox, now, result);
     } catch (err) {
       deps.log.warn({ err, mailboxId: mailbox.id }, 'mailbox poll failed');
-      // A refused IMAP login pauses the mailbox like a refused SMTP login:
+      // A refused IMAP login that keeps being refused pauses the mailbox:
       // replies would go unseen and sequences would not stop.
       const failure = checkFailure(err);
-      if (failure.kind === 'auth') await authFailed(sql, mailbox.id, failure.message);
+      if (failure.kind === 'auth') await pollAuthFailed(sql, mailbox.id, failure.message, now);
     }
   }
   return result;
+}
+
+/** Refused IMAP logins in a row that pause the mailbox, over at least `minMs`. */
+export const POLL_AUTH = { failures: 3, minMs: 10 * 60_000 } as const;
+
+/**
+ * Counts a refused IMAP login. Providers now and then refuse a good password
+ * once, so the mailbox pauses only after 3 refusals in a row spread over 10
+ * minutes or more. A login refused while sending still pauses at once.
+ */
+async function pollAuthFailed(sql: Sql, mailboxId: string, message: string, now: Date): Promise<void> {
+  const [row] = await sql<{ poll_auth_failures: number; poll_auth_failed_since: Date }[]>`
+    update mailboxes set poll_auth_failures = poll_auth_failures + 1,
+      poll_auth_failed_since = coalesce(poll_auth_failed_since, ${now})
+    where id = ${mailboxId}
+    returning poll_auth_failures, poll_auth_failed_since`;
+  if (!row) return;
+  if (row.poll_auth_failures >= POLL_AUTH.failures && now.getTime() - row.poll_auth_failed_since.getTime() >= POLL_AUTH.minMs) {
+    await authFailed(sql, mailboxId, message);
+  }
 }
 
 async function pollMailbox(deps: PollDeps, mailbox: MailboxRow, now: Date, result: PollTickResult): Promise<void> {
@@ -89,7 +109,9 @@ async function pollMailbox(deps: PollDeps, mailbox: MailboxRow, now: Date, resul
       result[done] += 1;
       if (done === 'bounces') bounced = true;
     }
-    await sql`update mailboxes set poll_state = ${sql.json(polled.state)} where id = ${mailbox.id}`;
+    await sql`
+      update mailboxes set poll_state = ${sql.json(polled.state)}, poll_auth_failures = 0, poll_auth_failed_since = null
+      where id = ${mailbox.id}`;
   } finally {
     await transport.close().catch(() => {});
   }

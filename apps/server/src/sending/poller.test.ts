@@ -156,6 +156,33 @@ describe('pollTick', () => {
     expect((await pollTick(poll, later(9))).mailboxes).toBe(1);
   });
 
+  it('pauses on a refused IMAP login only when it keeps being refused', async () => {
+    const mb = await seedMailbox(db.sql, secrets);
+    const refused = () => Object.assign(new Error('Command failed'), {
+      authenticationFailed: true,
+      response: '3 NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)',
+    });
+    const status = async () => (await db.sql<{ status: string; status_reason: string | null }[]>`
+      select status, status_reason from mailboxes where id = ${mb}`)[0]!;
+
+    // A one-off refusal, then a good login: the streak starts over.
+    fake.pollErrors.push(refused());
+    await pollTick(poll, later(0));
+    await pollTick(poll, later(3));
+    expect((await status()).status).toBe('active');
+
+    // Three in a row but within 10 minutes: still active. The fourth pauses.
+    fake.pollErrors.push(refused(), refused(), refused(), refused());
+    await pollTick(poll, later(6));
+    await pollTick(poll, later(9));
+    await pollTick(poll, later(12));
+    expect((await status()).status).toBe('active');
+    await pollTick(poll, later(16));
+    const s = await status();
+    expect(s.status).toBe('paused');
+    expect(s.status_reason).toContain('AUTHENTICATIONFAILED');
+  });
+
   it('reads only the mailboxes of SENDING_USERS', async () => {
     await seedMailbox(db.sql, secrets, { userId: 'u2', address: 'them@other.io' });
     expect((await pollTick({ ...poll, users: [] }, later(5))).mailboxes).toBe(0);
