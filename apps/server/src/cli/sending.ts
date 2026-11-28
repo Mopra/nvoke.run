@@ -21,6 +21,11 @@
  *       CreateSearchRequest) queues the campaign's own search first.
  *   sending pool <name> --cap N --user U <mailbox addresses...>
  *       a mailbox pool with a shared daily cap, and those mailboxes in it.
+ *   sending drop-names [--campaign ID] [--apply]
+ *       names unnamed personal addresses of drop searches from the founders
+ *       their feed item names and lone first names (sending/drop-names.ts),
+ *       and lets the campaign's not_person skips that now have a name be
+ *       enrolled again. A dry run unless --apply. Needs no --user.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -28,6 +33,7 @@ import { CreateCampaignRequest, CreateSearchRequest } from '@nvoke/shared';
 import { ensureAccount } from '../leads/quota.js';
 import { createSearch } from '../leads/repo.js';
 import { createCampaign } from '../sending/campaigns.js';
+import { nameDropEmails } from '../sending/drop-names.js';
 import { importLeads, parseImportFile } from '../sending/import.js';
 import { collectOptOuts, importOptOuts, parseBareDomain } from '../sending/opt-out-import.js';
 import { opsDatabase, usage, type Args, type Command } from './shared.js';
@@ -39,6 +45,24 @@ async function sending(args: Args): Promise<void> {
     const v = args.flags.get(n);
     return typeof v === 'string' ? v : undefined;
   };
+  if (action === 'drop-names') {
+    const apply = args.flags.has('apply');
+    if (args.flags.has('campaign') && !flag('campaign')) usage();
+    const { sql, close } = await opsDatabase(args);
+    try {
+      const result = await nameDropEmails(sql, { apply, campaignId: flag('campaign') });
+      for (const n of result.named) console.log(`${n.address}	${n.firstName}${n.lastName ? ` ${n.lastName}` : ''}${n.title ? `	${n.title}` : ''}`);
+      console.log(
+        `${apply ? 'named' : 'would name'} ${result.named.length} of ${result.looked} unnamed drop addresses` +
+          (flag('campaign') ? `; ${apply ? 'let go' : 'would let go'} ${result.reenrolled} not_person skips to enroll again` : ''),
+      );
+      if (!apply) console.log('dry run: add --apply to write');
+    } finally {
+      await close();
+    }
+    return;
+  }
+
   const user = flag('user');
   if (!user || !action || !['import', 'opt-outs', 'campaign', 'pool'].includes(action)) usage();
 
@@ -154,6 +178,7 @@ export const sendingCommand: Command = {
     '  cli sending opt-outs --user U --sender DOMAIN... [--domain D]... <files...> [--prod]',
     '  cli sending campaign <spec.json> --user U [--search ID] [--prod]',
     '  cli sending pool <name> --cap N --user U <mailbox addresses...> [--prod]',
+    '  cli sending drop-names [--campaign ID] [--apply] [--prod]',
   ],
   run: sending,
 };

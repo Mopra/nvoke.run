@@ -300,7 +300,7 @@ export async function sweepWrites(sql: Sql, log: Logger, users: readonly string[
  * Autopilot campaigns enroll before the start too, so one made on a search
  * that is still filling gets a first batch to review instead of staying empty.
  */
-const ENROLL_STATUSES = ['writing', 'review', 'scheduled', 'sending'];
+export const ENROLL_STATUSES = ['writing', 'review', 'scheduled', 'sending'];
 
 export async function enrollTick(sql: Sql, log: Logger, users: readonly string[], now: Date = new Date()): Promise<number> {
   if (users.length === 0) return 0;
