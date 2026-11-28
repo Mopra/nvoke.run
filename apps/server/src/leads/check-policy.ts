@@ -21,13 +21,15 @@
 //   one waits for the company's primary people and is left out once any
 //   personal address is valid. With it off, only the company's fallback inbox
 //   is checked (fallbackInbox: the best of its role inboxes, sales@ before
-//   hello@, contact@, info@ and office@, support@, jobs@ and privacy@ last,
-//   no-reply never) and only when no personal address comes back valid. It
-//   waits for every open personal address that is not off target, so a
-//   named person is always preferred.
+//   hello@, contact@, info@ and office@, then unlisted ones) and only when no
+//   personal address comes back valid. Desks no buyer reads (support@,
+//   refunds@, billing@, careers@, privacy@) and machine mailboxes are never
+//   the fallback, so they are never checked or charged unless the user turns
+//   check_inboxes on. It waits for every open personal address that is not
+//   off target, so a named person is always preferred.
 
 import { isDecisionMaker, type Seniority, type Verification } from '@nvoke/shared';
-import { localPartOf } from '@nvoke/shared/crawl';
+import { classifyAddress, localPartOf } from '@nvoke/shared/crawl';
 import { isCommercialTitle, isOffTargetTitle } from './extract.js';
 
 export type CheckTier = 'primary' | 'untitled' | 'unnamed' | 'off_target' | 'role_inbox';
@@ -63,8 +65,17 @@ export type Decision = 'check' | 'defer' | 'skip';
 
 const named = (e: Pick<PolicyEmail, 'first_name' | 'last_name'>) => !!e.first_name?.trim() && !!e.last_name?.trim();
 
+/**
+ * A role inbox: kind generic, or an unnamed address stored as personal
+ * before the classifier knew its local part (refunds@ found by an older crawl).
+ */
+function isRoleInbox(e: Pick<PolicySelf, 'address' | 'kind' | 'first_name' | 'last_name'>): boolean {
+  if (e.kind === 'generic') return true;
+  return !named(e) && !!e.address && classifyAddress(e.address.toLowerCase()) === 'generic';
+}
+
 export function checkTier(e: PolicySelf): CheckTier {
-  if (e.kind === 'generic') return 'role_inbox';
+  if (isRoleInbox(e)) return 'role_inbox';
   if (isOffTargetTitle(e.title, e.seniority)) return 'off_target';
   if (!named(e)) return 'unnamed';
   if (!e.title?.trim() && !e.seniority) return 'untitled';
@@ -77,6 +88,7 @@ const NEVER_INBOX = /^(no[-._]?reply|do[-._]?not[-._]?reply|donotreply|noreply[-
 /**
  * Role inboxes from the most to the least likely to reach someone who buys.
  * Unlisted ones (acme@acme.com, booking@) rank between office@ and support@.
+ * Only those up to the unlisted ones may be the fallback inbox (mayBeFallback).
  */
 const INBOX_ORDER: readonly (readonly string[])[] = [
   ['sales', 'salg', 'verkauf', 'vertrieb', 'vente', 'ventas', 'comercial', 'commercial', 'newbusiness', 'new.business', 'new-business', 'business', 'bizdev', 'bd', 'growth', 'partners', 'partner'],
@@ -85,36 +97,50 @@ const INBOX_ORDER: readonly (readonly string[])[] = [
   ['info', 'information', 'informacion', 'general', 'general.inquiries', 'mail', 'email', 'post', 'mailbox', 'team', 'hq', 'algemeen'],
   ['office', 'kontor', 'kontoret', 'bureau', 'buero', 'büro', 'kanzlei', 'zentrale', 'empfang', 'accueil', 'reception', 'frontdesk', 'front.desk', 'admin', 'administration', 'secretary', 'sekretariat'],
   [],
-  ['support', 'help', 'helpdesk', 'servicedesk', 'service', 'kundeservice', 'customerservice', 'customer.service', 'kundenservice', 'feedback'],
+  ['support', 'help', 'hjaelp', 'helpdesk', 'servicedesk', 'service', 'kundeservice', 'customerservice', 'customer.service', 'kundenservice', 'feedback', 'customercare', 'customer.care', 'care', 'customersupport', 'customer.support', 'customersuccess', 'success', 'tickets', 'ticket', 'complaints', 'complaint', 'reklamation', 'warranty', 'garanti', 'rma', 'claims'],
+  ['refund', 'refunds', 'return', 'returns', 'retur', 'returnering', 'giftcard', 'giftcards', 'gift.card', 'gift.cards', 'gift-card', 'gift-cards', 'gifts', 'gavekort', 'gutschein', 'gutscheine', 'voucher', 'vouchers', 'shipping', 'delivery', 'levering', 'order', 'orders', 'ordre', 'bestilling', 'shop', 'butik', 'webshop', 'store', 'lager', 'warehouse', 'logistics', 'cancel', 'cancellation', 'cancellations', 'unsubscribe', 'donations'],
   ['billing', 'accounts', 'accounting', 'invoice', 'invoices', 'faktura', 'finance', 'regnskab', 'bogholderi', 'okonomi'],
-  ['jobs', 'job', 'careers', 'career', 'karriere', 'hr', 'recruiting', 'recrutement', 'emploi', 'press', 'presse', 'media', 'newsletter', 'nyhedsbrev'],
-  ['privacy', 'gdpr', 'dpo', 'datapolitik', 'dataprotection', 'data.protection', 'datenschutz', 'datacontroller', 'data.controller', 'privacyofficer', 'legal', 'compliance', 'impressum', 'webmaster', 'it', 'security'],
+  ['jobs', 'job', 'careers', 'career', 'karriere', 'hr', 'recruiting', 'recruitment', 'recrutement', 'emploi', 'talent', 'people', 'applications', 'apply', 'ansoegning', 'bewerbung', 'stillinger', 'press', 'presse', 'pr', 'media', 'newsletter', 'nyhedsbrev'],
+  ['privacy', 'gdpr', 'dpo', 'datapolitik', 'dataprotection', 'data.protection', 'datenschutz', 'datacontroller', 'data.controller', 'privacyofficer', 'legal', 'compliance', 'impressum', 'webmaster', 'web', 'it', 'security'],
 ];
 const UNLISTED_RANK = INBOX_ORDER.findIndex((g) => g.length === 0) * 2;
 const INBOX_RANK = new Map(INBOX_ORDER.flatMap((group, i) => group.map((local) => [local, i * 2] as const)));
+/** Worst rank a fallback inbox may have: the unlisted ones and their suffixed twins. */
+const FALLBACK_LIMIT = UNLISTED_RANK + 1;
 
 /** Lower is better; null is never. sales.uk@ ranks just after sales@. */
 export function inboxRank(address: string | undefined): number | null {
   if (!address) return UNLISTED_RANK;
   const local = localPartOf(address.toLowerCase()).split('+')[0] ?? '';
   if (NEVER_INBOX.test(local)) return null;
-  const exact = INBOX_RANK.get(local);
+  const exact = INBOX_RANK.get(local) ?? INBOX_RANK.get(local.replace(/[-_]/g, '.'));
   if (exact !== undefined) return exact;
   const prefix = INBOX_RANK.get(local.split(/[._-]/)[0] ?? '');
   return prefix !== undefined ? prefix + 1 : UNLISTED_RANK;
 }
 
 /**
+ * Whether a role inbox may reach a buyer, so it may be checked (and charged)
+ * as the company's fallback with check_inboxes off. Support, shop desks
+ * (refunds@, giftcards@), billing, careers, press and privacy never are.
+ */
+export function mayBeFallback(address: string | undefined): boolean {
+  const rank = inboxRank(address);
+  return rank !== null && rank <= FALLBACK_LIMIT;
+}
+
+/**
  * Whether this role inbox is the one its company checks with check_inboxes
- * off: none of its role inboxes is checked yet and this one ranks first (by
- * inboxRank, then address). Stable while the company's addresses stay put,
- * so the company's other role inboxes all come out skipped.
+ * off: it may be a fallback (mayBeFallback), none of its role inboxes is
+ * checked yet and this one ranks first (by inboxRank, then address). Stable
+ * while the company's addresses stay put, so the company's other role
+ * inboxes all come out skipped.
  */
 export function fallbackInbox(self: PolicySelf, others: PolicyEmail[]): boolean {
   const rank = inboxRank(self.address);
-  if (rank === null) return false;
+  if (rank === null || rank > FALLBACK_LIMIT) return false;
   return others.every((o) => {
-    if (o.kind !== 'generic') return true;
+    if (!isRoleInbox(o)) return true;
     if (o.verification !== null) return false;
     const r = inboxRank(o.address);
     if (r === null || r > rank) return true;
@@ -173,12 +199,12 @@ export function stillToCheck(self: PolicySelf, others: PolicyEmail[], checkInbox
 /**
  * Whether an address could ever be checked: never off target, and a role
  * inbox only when the search checks inboxes or it may be the company's
- * fallback inbox (any but a machine mailbox).
+ * fallback inbox (mayBeFallback).
  */
 export function mayBeChecked(self: PolicySelf, checkInboxes: boolean): boolean {
   const tier = checkTier(self);
   if (tier === 'off_target') return false;
-  return tier !== 'role_inbox' || checkInboxes || inboxRank(self.address) !== null;
+  return tier !== 'role_inbox' || checkInboxes || mayBeFallback(self.address);
 }
 
 /**

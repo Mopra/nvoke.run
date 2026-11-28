@@ -175,15 +175,23 @@ const GENERIC_LOCALS = new Set([
   'accueil', 'commercial', 'devis', 'vente', 'ventas', 'comercial', 'recrutement', 'emploi', 'werkstatt',
   'datacontroller', 'data.controller', 'dataprotection', 'data.protection', 'datenschutz', 'backoffice', 'back.office',
   'frontoffice', 'support.team', 'privacyofficer', 'impressum', 'kontaktformular',
+  // Shop and customer service desks: no buyer reads these.
+  'refund', 'refunds', 'return', 'returns', 'retur', 'returnering', 'reklamation', 'complaints', 'complaint',
+  'giftcard', 'giftcards', 'gift.card', 'gift.cards', 'gift-card', 'gift-cards', 'gifts', 'gavekort',
+  'gutschein', 'gutscheine', 'voucher', 'vouchers', 'shipping', 'delivery', 'levering', 'warranty', 'garanti',
+  'rma', 'claims', 'cancel', 'cancellation', 'cancellations', 'unsubscribe', 'tickets', 'ticket', 'donations',
+  'customercare', 'customer.care', 'care', 'customersupport', 'customer.support', 'customersuccess', 'success',
+  'talent', 'people', 'recruitment', 'applications', 'apply', 'ansoegning', 'bewerbung', 'stillinger',
 ]);
 
-const GENERIC_PREFIX = /^(info|contact|kontakt|support|sales|salg|booking|service|office|admin|post|mail|hello|team)[._-]/;
+const GENERIC_PREFIX = /^(info|contact|kontakt|support|sales|salg|booking|service|office|admin|post|mail|hello|team|privacy|careers|jobs|refunds?|returns?|giftcards?|billing|invoices?|customer)[._-]/;
 
 /** Generic means a role mailbox on the company's own domain. Webmail is always personal. */
 export function classifyAddress(address: string): 'generic' | 'personal' {
   if (isWebmailDomain(domainOf(address))) return 'personal';
   const local = localPartOf(address).split('+')[0] ?? '';
-  if (GENERIC_LOCALS.has(local) || GENERIC_PREFIX.test(local)) return 'generic';
+  // customer-care@ and customer_care@ are customer.care@.
+  if (GENERIC_LOCALS.has(local) || GENERIC_LOCALS.has(local.replace(/[-_]/g, '.')) || GENERIC_PREFIX.test(local)) return 'generic';
   // The company's own name as the mailbox (acme@acme.com) is the shared inbox.
   const label = domainOf(address).split('.')[0] ?? '';
   if (label.length >= 3 && local.replace(/[._-]/g, '') === label.replace(/-/g, '')) return 'generic';

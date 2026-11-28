@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPolicy, checkTier, fallbackInbox, inboxRank, mayBeChecked, needsFit, stillToCheck, type PolicyEmail, type PolicySelf } from './check-policy.js';
+import { checkPolicy, checkTier, fallbackInbox, inboxRank, mayBeChecked, mayBeFallback, needsFit, stillToCheck, type PolicyEmail, type PolicySelf } from './check-policy.js';
 
 const e = (kind: string, verification: PolicyEmail['verification'], more: Partial<PolicyEmail> = {}): PolicyEmail => ({
   kind,
@@ -39,6 +39,15 @@ describe('checkTier', () => {
     expect(checkTier(hr)).toBe('off_target');
     expect(checkTier(person({ seniority: 'director', title: 'HR Director' }))).toBe('off_target');
     expect(checkTier(generic)).toBe('role_inbox');
+  });
+
+  it('treats a desk an older crawl stored as personal as a role inbox, never a named person', () => {
+    expect(checkTier({ ...unnamed, address: 'refunds@acme.com' })).toBe('role_inbox');
+    expect(checkTier({ ...unnamed, address: 'giftcards@acme.com' })).toBe('role_inbox');
+    expect(checkPolicy({ ...unnamed, address: 'giftcards@acme.com' }, [], settled)).toBe('skip');
+    expect(checkTier({ ...unnamed, address: 'mh@acme.com' })).toBe('unnamed');
+    // Webmail stays somebody's own mailbox.
+    expect(checkTier({ ...unnamed, address: 'info@gmail.com' })).toBe('unnamed');
   });
 });
 
@@ -92,7 +101,22 @@ describe('checkPolicy', () => {
     expect(checkPolicy(inbox('info@acme.com'), [otherInbox('info@acme.dk')], settled)).toBe('check');
     expect(checkPolicy(inbox('info@acme.dk'), [otherInbox('info@acme.com')], settled)).toBe('skip');
     // No-reply is never the one.
-    expect(checkPolicy(inbox('privacy@acme.com'), [otherInbox('noreply@acme.com')], settled)).toBe('check');
+    expect(checkPolicy(inbox('acme@acme.com'), [otherInbox('noreply@acme.com')], settled)).toBe('check');
+  });
+
+  it('never checks or charges a desk no buyer reads unless the search checks inboxes', () => {
+    // Searches 4fb971d2 and 9069614b were billed for these as the fallback.
+    for (const address of ['privacy@acme.com', 'careers@acme.com', 'refunds@acme.com', 'giftcards@acme.com', 'support@acme.com', 'billing@acme.com', 'jobs.dk@acme.com']) {
+      expect(checkPolicy(inbox(address), [], settled), address).toBe('skip');
+      expect(checkPolicy(inbox(address), [], { ...settled, force: true }), address).toBe('skip');
+      expect(stillToCheck(inbox(address), [], false), address).toBe(false);
+      expect(mayBeChecked(inbox(address), false), address).toBe(false);
+      // With shared inbox checks on they are checked like any role inbox.
+      expect(checkPolicy(inbox(address), [], inboxes), address).toBe('check');
+      expect(mayBeChecked(inbox(address), true), address).toBe(true);
+    }
+    // A worse desk never blocks the company's real fallback.
+    expect(checkPolicy(inbox('info@acme.com'), [otherInbox('privacy@acme.com'), otherInbox('refunds@acme.com')], settled)).toBe('check');
   });
 
   it('checks unnamed addresses only after the named people settle, and only when none is valid', () => {
@@ -180,6 +204,15 @@ describe('inboxRank', () => {
     expect(inboxRank('Sales+web@a.com')).toBe(inboxRank('sales@a.com'));
   });
 
+  it('lets only inboxes that may reach a buyer be the fallback', () => {
+    for (const a of ['sales@a.com', 'hello@a.com', 'contact@a.com', 'info@a.com', 'office@a.com', 'acme@acme.com', 'booking@a.com', 'info.dk@a.com']) {
+      expect(mayBeFallback(a), a).toBe(true);
+    }
+    for (const a of ['support@a.com', 'refunds@a.com', 'giftcards@a.com', 'returns@a.com', 'orders@a.com', 'bestilling@a.com', 'shop@a.com', 'hjaelp@a.com', 'customer-care@a.com', 'billing@a.com', 'careers@a.com', 'jobs@a.com', 'press@a.com', 'privacy@a.com', 'noreply@a.com']) {
+      expect(mayBeFallback(a), a).toBe(false);
+    }
+  });
+
   it('picks the same inbox whichever one asks', () => {
     const all = ['info@a.com', 'support@a.com', 'hello@a.com', 'noreply@a.com'];
     const winners = all.filter((a) => fallbackInbox(inbox(a), all.filter((o) => o !== a).map((o) => otherInbox(o))));
@@ -192,6 +225,7 @@ describe('needsFit', () => {
     // Nothing at all, off-target people and addresses, and machine mailboxes cost nothing: no fit call.
     expect(needsFit([], [], false)).toBe(false);
     expect(needsFit([hr, inbox('noreply@acme.dk')], [{ title: 'HR Manager', seniority: 'manager' }], false)).toBe(false);
+    expect(needsFit([inbox('privacy@acme.dk'), inbox('careers@acme.dk')], [], false)).toBe(false);
     // A named person the people job may find an address for, any personal address, or a fallback inbox.
     expect(needsFit([], [{ title: 'CEO', seniority: 'founder' }], false)).toBe(true);
     expect(needsFit([unnamed], [], false)).toBe(true);

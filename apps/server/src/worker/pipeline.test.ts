@@ -960,6 +960,23 @@ describe('check policy', () => {
     expect(page?.companies[0]?.emails.map((x) => x.address).sort()).toEqual(['mette@acme.dk', 'sales@acme.dk']);
   });
 
+  it('without check_inboxes, never checks or charges privacy@, careers@ or refunds@ as the fallback', async () => {
+    const { searchId, ids } = await seedCompany([
+      { address: 'privacy@acme.dk', kind: 'generic' },
+      { address: 'careers@acme.dk', kind: 'generic' },
+      { address: 'refunds@acme.dk', kind: 'generic' },
+    ]);
+    const v = countingVerifier(['privacy@acme.dk', 'careers@acme.dk', 'refunds@acme.dk']);
+    const d = { ...deps(adapterOf([])), verifier: v as unknown as Verifier };
+    for (const address of ['privacy@acme.dk', 'careers@acme.dk', 'refunds@acme.dk']) {
+      await runVerify(d, job(ids[address]!, searchId), signal);
+      expect(await row(ids[address]!)).toEqual({ verification: null, skipped: 'role_inbox' });
+    }
+    expect(v.asked).toEqual([]);
+    const [usage] = await db.sql<{ emails_verified: number }[]>`select emails_verified from usage where clerk_user_id = 'u1'`;
+    expect(usage?.emails_verified ?? 0).toBe(0);
+  });
+
   it('with check_inboxes, waits for the named people and checks the inbox only when none is valid', async () => {
     const { searchId, ids } = await seedCompany([{ address: 'info@acme.dk', kind: 'generic' }, mette], { checkInboxes: true });
     const v = countingVerifier(['info@acme.dk']);
