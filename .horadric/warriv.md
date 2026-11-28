@@ -11,6 +11,8 @@
 
 ## Lately
 
+- 2026-11-29 Woken: hello@nvoke.run routing quest blocked on Cloudflare login. Only the human can fix it; added the one-line ask and a note.
+
 - 2026-11-29 Woken: drop-names rerun quest vs the done drop-names quest. Kept apart (rerun needs the b8b2376 merge and the human's name list deploy); noted After and Model: sonnet.
 
 - 2026-11-29 Woken: drop-names quest reported done (5 of 104 re-enrolled, 31 personal wait on the name-list quest). Noted it and filed a merge quest for b8b2376 (sonnet, after the name-list quest).
@@ -63,6 +65,8 @@
 - 2026-10-13 Round after round of merge fix-ups (tray, hotkey, notifications, SQLite, CSV drop, local MCP) given sonnet; filed the capture UnknownVizError quest; set Model lines on 9 native-app quests.
 
 ## Open
+
+- hello@nvoke.run Email Routing: human verifies mortenprads@gmail.com in Cloudflare (or runs wrangler login), then unblock the quest so an agent handles G2, SourceForge, Launching Next, Capterra mail.
 
 - Name cleanup quest marked done by the human 2026-10-29 (175ef1c); not confirmed whether the prod --apply ran.
 - B2B outbound campaign 0989f5a9 re-paused 2026-10-29; check it stays paused. Founders campaign 0ae0bd53 landed in status review (0 overlap, enroll skips companies the sender wrote to in 90 days); the owner reads its first emails and starts it.
