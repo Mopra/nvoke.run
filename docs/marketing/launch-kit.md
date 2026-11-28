@@ -12,7 +12,7 @@ Fix or decide these first. Each one is something a directory, a reviewer or a Ha
 
 1. **`nvoke.run/vs` is a 404.** Only `/vs/hunter`, `/vs/snov` and `/vs/apollo` exist. Link those, never `/vs`, or add an index page.
 2. **`/llms.txt` does not list `/tools` or the `/vs` pages.** Agents and AI directories read it. Two lines in `lib/agent-docs.ts`.
-3. **The MCP server answers an anonymous `initialize` with 401.** That is correct OAuth behaviour, but Glama rejects servers that do it, and Smithery's scanner may fail on it too. Smithery reads `/.well-known/mcp/server-card.json` when it cannot scan; Glama is claimed with `/.well-known/glama.json`. Decide whether to serve those before day 3.
+3. **The MCP server answers an anonymous `initialize` with 401.** That is correct OAuth behaviour and stays. For directories that cannot sign in, the API serves `https://api.nvoke.run/.well-known/mcp/server-card.json` (Smithery's fallback, every tool listed) and `https://api.nvoke.run/.well-known/glama.json` (Glama ownership). The official registry entry `run.nvoke/nvoke` has been live since 2026-10-17 (`apps/server/mcp/server.json`).
 4. **Badge directories.** Fazier, Twelve Tools and OpenHunts (to skip its 60 week queue) want a badge on the homepage or footer. That is a site change. Say yes or skip them.
 5. **Product Hunt account age.** One guide says a new account must be a week old to launch. If the owner's Product Hunt account is new, create it on day 1 and launch the week after.
 6. **Small copy nits.** The home page title says "Get emails that actually work", the H1 says "Get emails that work". Pricing says "An address you paid for never counts twice"; the rule is 12 months (`docs/spec/plans.md`).

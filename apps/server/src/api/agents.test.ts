@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -19,6 +20,7 @@ import type { AgentDirectory, ClaimMailer } from '../agents/signup.js';
 import { createTestDb, type TestDb } from '../testing/db.js';
 import { buildApp } from './app.js';
 import { clerkIssuerFromPublishableKey, toolRequest } from './routes/mcp.js';
+import { MCP_REGISTRY, glamaOwnership } from './routes/mcp-card.js';
 
 const OWNER_JWT = 'owner.session.jwt';
 
@@ -314,6 +316,38 @@ describe('mcp', () => {
   it('accepts a Clerk OAuth token', async () => {
     const res = await rpc('oat_good', { jsonrpc: '2.0', id: 1, method: 'tools/list' });
     expect(res.statusCode).toBe(200);
+  });
+
+  it('serves a server card with every tool to anyone, while /mcp still wants a token', async () => {
+    const res = await app.inject({ method: 'GET', url: '/.well-known/mcp/server-card.json' });
+    expect(res.statusCode).toBe(200);
+    const card = res.json();
+    expect(card).toMatchObject({
+      serverInfo: { name: 'nvoke' },
+      name: MCP_REGISTRY.name,
+      description: MCP_REGISTRY.description,
+      remotes: [{ type: 'streamable-http', url: 'https://api.nvoke.test/mcp' }],
+      authentication: { required: true, schemes: ['oauth2', 'bearer'] },
+    });
+    expect(card.tools.map((t: { name: string }) => t.name)).toEqual(MCP_TOOLS.map((t) => t.name));
+    const start = card.tools.find((t: { name: string }) => t.name === 'start_search');
+    expect(start.description).toBe(MCP_TOOLS.find((t) => t.name === 'start_search')!.description);
+    expect(start.inputSchema).toMatchObject({ type: 'object', properties: { kind: expect.any(Object) } });
+    expect((await rpc(null, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })).statusCode).toBe(401);
+  });
+
+  it('keeps the card and the registry entry in step', async () => {
+    const entry = JSON.parse(await readFile(new URL('../../mcp/server.json', import.meta.url), 'utf8'));
+    expect(entry).toMatchObject({ ...MCP_REGISTRY, remotes: [{ type: 'streamable-http', url: 'https://api.nvoke.run/mcp' }] });
+    expect(entry.description.length).toBeLessThanOrEqual(100);
+  });
+
+  it('serves the Glama ownership file', async () => {
+    const res = await app.inject({ method: 'GET', url: '/.well-known/glama.json' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ $schema: 'https://glama.ai/mcp/schemas/connector.json', maintainers: [{ email: 'hello@nvoke.run' }] });
+    const token = `glama_claim_${'a'.repeat(32)}`;
+    expect(glamaOwnership([token])).toMatchObject({ claim: token });
   });
 
   it('maps every tool to a route', () => {

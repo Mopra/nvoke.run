@@ -15,6 +15,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { MCP_INSTRUCTIONS, MCP_TOOLS, mcpToolRequest, runMcpTool, type McpToolArgs, type McpToolCall } from '@nvoke/shared';
 import { VERSION } from '../../version.js';
+import { glamaOwnership, mcpServerCard } from './mcp-card.js';
 import type { RouteContext } from './context.js';
 
 export interface McpRoutesOptions {
@@ -22,6 +23,8 @@ export interface McpRoutesOptions {
   siteUrl: string;
   /** Clerk's Frontend API origin, the OAuth authorization server. Null switches OAuth off. */
   clerkIssuer: string | null;
+  /** Glama ownership tokens for /.well-known/glama.json. */
+  glamaClaim?: string[];
   fetch?: typeof fetch;
 }
 
@@ -66,6 +69,11 @@ export async function mcpRoutes(app: FastifyInstance, opts: McpRoutesOptions): P
   };
   app.get('/.well-known/oauth-protected-resource', protectedResource);
   app.get('/.well-known/oauth-protected-resource/mcp', protectedResource);
+
+  // For MCP directories that cannot sign in (mcp-card.ts).
+  const card = mcpServerCard({ apiUrl: opts.apiUrl, siteUrl: opts.siteUrl, oauth: opts.clerkIssuer !== null });
+  app.get('/.well-known/mcp/server-card.json', async () => card);
+  app.get('/.well-known/glama.json', async () => glamaOwnership(opts.glamaClaim ?? []));
 
   // Older MCP clients look for the authorization server on the resource's
   // own origin. Mirror Clerk's document for them.
@@ -132,5 +140,6 @@ export async function registerMcp(app: FastifyInstance, { env }: RouteContext): 
     apiUrl: env.PUBLIC_API_URL,
     siteUrl: env.SITE_URL,
     clerkIssuer: clerkIssuerFromPublishableKey(env.CLERK_PUBLISHABLE_KEY),
+    glamaClaim: env.GLAMA_CLAIM,
   });
 }

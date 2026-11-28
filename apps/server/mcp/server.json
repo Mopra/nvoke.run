@@ -1,0 +1,14 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "run.nvoke/nvoke",
+  "title": "nvoke",
+  "description": "Find companies and verified business emails: search, wait for checks, export leads.",
+  "version": "1.0.0",
+  "websiteUrl": "https://nvoke.run/docs/mcp",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.nvoke.run/mcp"
+    }
+  ]
+}

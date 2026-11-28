@@ -26,6 +26,7 @@ describe('EnvSchema', () => {
       'DAY3_API_KEY',
       'FREE_SEARCH',
       'FREE_SEARCH_INTERVAL_MS',
+      'GLAMA_CLAIM',
       'HOST',
       'ICP_BRAVE_BUDGET',
       'ICP_DAILY_BRAVE_BUDGET',
