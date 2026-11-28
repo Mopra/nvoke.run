@@ -76,6 +76,9 @@ describe('quota', () => {
     expect(await charge('u6', 'one@x.dk')).toBe('charged');
     expect(await emailsVerified(db.sql, 'u6')).toBe(49);
     expect(await charge('u6', 'two@x.dk', undefined, icp)).toBe('over_limit');
+    // One left: a plain search may start, a Sonar search may not.
+    expect(await quotaExhausted(db.sql, 'u6')).toBe(false);
+    expect(await quotaExhausted(db.sql, 'u6', undefined, icp)).toBe(true);
     expect(await charge('u6', 'last@x.dk')).toBe('charged');
     expect(await quotaExhausted(db.sql, 'u6')).toBe(true);
   });

@@ -18,6 +18,7 @@ import {
   SEARCH_LIMIT_DEFAULT,
   SearchIdParams,
   SearchMoreRequest,
+  emailWeight,
   UpdateCompanyRequest,
   UpdateSearchRequest,
   type CompaniesPage,
@@ -100,7 +101,7 @@ export const leadsRoutes: FastifyPluginAsync<LeadsRoutesOptions> = async (app, o
     const sql = opts.getSql();
     const userId = req.userId!;
     const plan = await ensureAccount(sql, userId);
-    if (await quotaExhausted(sql, userId)) {
+    if (await quotaExhausted(sql, userId, undefined, emailWeight(body.data.kind))) {
       return reply.code(403).send({ error: 'quota_exceeded', ...(opts.billingUrl ? { billingUrl: opts.billingUrl } : {}) });
     }
     const { request, limit } = withLimit(body.data, maxSearchLimit(plan));
@@ -117,7 +118,7 @@ export const leadsRoutes: FastifyPluginAsync<LeadsRoutesOptions> = async (app, o
     const sql = opts.getSql();
     const userId = req.userId!;
     const plan = await ensureAccount(sql, userId);
-    if (await quotaExhausted(sql, userId)) {
+    if (await quotaExhausted(sql, userId, undefined, emailWeight(body.data.kind))) {
       return reply.code(403).send({ error: 'quota_exceeded', ...(opts.billingUrl ? { billingUrl: opts.billingUrl } : {}) });
     }
     const { request, limit } = withLimit(body.data, maxSearchLimit(plan));

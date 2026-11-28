@@ -102,10 +102,19 @@ export async function chargeVerified(
   return 'charged';
 }
 
-/** True when the user has no verified emails left this period. */
-export async function quotaExhausted(sql: Db, userId: string, now: Date = new Date()): Promise<boolean> {
+/**
+ * True when the user cannot be charged one more email of `weight` this period.
+ * A Sonar search passes ICP_EMAIL_WEIGHT: with 2 left it would be accepted and
+ * then charge nothing, so it is refused up front.
+ */
+export async function quotaExhausted(
+  sql: Db,
+  userId: string,
+  now: Date = new Date(),
+  weight = 1,
+): Promise<boolean> {
   const plan = await planOf(sql, userId);
-  return (await emailsVerified(sql, userId, periodOf(now))) >= emailsPerMonth(plan);
+  return (await emailsVerified(sql, userId, periodOf(now))) + weight > emailsPerMonth(plan);
 }
 
 /**
