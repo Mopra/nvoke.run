@@ -3,12 +3,11 @@
 import type { Sql } from 'postgres';
 import type { Env } from '../env.js';
 import { crawlSite } from '../leads/crawl.js';
-import type { FetchLike } from '../leads/http.js';
 import { RateLimiter } from '../leads/limits.js';
 import { RobotsCache } from '../leads/robots.js';
 import { dbVerifyCache } from '../leads/verify/db-cache.js';
 import { Verifier } from '../leads/verify/index.js';
-import { resolvePublic } from '../webhooks/address.js';
+import { guardedFetch } from '../profile/guarded-fetch.js';
 import type { ToolsRoutesOptions } from '../api/routes/tools.js';
 import { turnstileCheck } from './turnstile.js';
 
@@ -34,18 +33,6 @@ function lessToolsShare(limit: number, env: Pick<Env, 'TOOLS_SMTP_PROBES_PER_MIN
   return Math.max(1, limit - env.TOOLS_SMTP_PROBES_PER_MINUTE);
 }
 
-/**
- * A fetch that refuses hosts resolving to private addresses, checked on
- * every request (the crawler follows redirects by hand, so every hop). A
- * typed-in domain must not reach the VPS's own network.
- */
-export function publicOnlyFetch(base: FetchLike = fetch): FetchLike {
-  return async (input, init) => {
-    await resolvePublic(new URL(String(input)).hostname, { allowPrivate: false });
-    return base(input, init);
-  };
-}
-
 export function createToolsDeps(getSql: () => Sql, env: Env): Omit<ToolsRoutesOptions, 'limits' | 'now' | 'authDns'> {
   const share = env.TOOLS_SMTP_PROBES_PER_MINUTE;
   const common = { heloName: env.SMTP_HELO_NAME, mailFrom: env.SMTP_PROBE_FROM, preferIpv6: env.SMTP_PREFER_IPV6 };
@@ -63,7 +50,9 @@ export function createToolsDeps(getSql: () => Sql, env: Env): Omit<ToolsRoutesOp
   });
   const lite = new Verifier({ ...common, smtpEnabled: false, cache });
 
-  const fetchImpl = publicOnlyFetch();
+  // A typed-in domain must not reach the VPS's own network. guardedFetch
+  // checks the address on the socket itself, so DNS rebinding cannot slip by.
+  const fetchImpl = guardedFetch({ allowPrivate: false });
   const limiter = new RateLimiter(1_000);
   const crawlDeps = { fetch: fetchImpl, limiter, robots: new RobotsCache({ fetch: fetchImpl, limiter }) };
 

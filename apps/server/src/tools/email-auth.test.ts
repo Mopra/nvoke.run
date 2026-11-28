@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkEmailAuth, type AuthDns } from './email-auth.js';
-import { publicOnlyFetch, workerProbesPerMinute } from './deps.js';
+import { workerProbesPerMinute } from './deps.js';
 
 function dns(txt: Record<string, string[]>): AuthDns {
   return {
@@ -62,18 +62,5 @@ describe('workerProbesPerMinute', () => {
     expect(workerProbesPerMinute({ SMTP_PROBES_PER_MINUTE: 5, TOOLS_SMTP_PROBES_PER_MINUTE: 1 })).toBe(4);
     expect(workerProbesPerMinute({ SMTP_PROBES_PER_MINUTE: 1, TOOLS_SMTP_PROBES_PER_MINUTE: 3 })).toBe(1);
     expect(workerProbesPerMinute({ SMTP_PROBES_PER_MINUTE: 0, TOOLS_SMTP_PROBES_PER_MINUTE: 1 })).toBe(0);
-  });
-});
-
-describe('publicOnlyFetch', () => {
-  it('refuses private hosts before fetching', async () => {
-    let called = false;
-    const f = publicOnlyFetch(async () => {
-      called = true;
-      return new Response('');
-    });
-    await expect(f('http://127.0.0.1/robots.txt')).rejects.toThrow(/private address/);
-    await expect(f('http://[::1]/')).rejects.toThrow(/private address/);
-    expect(called).toBe(false);
   });
 });
