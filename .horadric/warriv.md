@@ -11,6 +11,8 @@
 
 ## Lately
 
+- 2026-11-29 Woken: buyer list pool quest stopped but was already done (3 commits, 1798 tests green). Noted it; deploy is the human's, rename quest is queued.
+
 - 2026-10-29 Hourly round: no change. Only the clip 1 verdict is open, the owner's; main c526646 is 175ef1c plus memory, green. Nothing to do.
 - 2026-10-29 Round as the human left: no change. Only the clip 1 verdict is open, the owner's; main 123e6c4 is 175ef1c plus memory, green. Nothing to do.
 - 2026-10-29 Hourly round: no change. Only the clip 1 verdict is open, the owner's; main fd3d191 is 175ef1c plus memory, green. Nothing to do.
