@@ -4,6 +4,8 @@ import { createAiFromEnv } from '../ai/client.js';
 import { createAlerter } from '../alerts.js';
 import { createSecrets } from '../crypto/secrets.js';
 import type { Env } from '../env.js';
+import type { CrawlDeps } from '../leads/crawl.js';
+import type { FetchLike } from '../leads/http.js';
 import { RateLimiter } from '../leads/limits.js';
 import { RobotsCache } from '../leads/robots.js';
 import { createAdapters } from '../leads/sources/index.js';
@@ -11,11 +13,29 @@ import { braveAlone } from '../leads/sources/paid-search.js';
 import { dbVerifyCache } from '../leads/verify/db-cache.js';
 import { Verifier } from '../leads/verify/index.js';
 import { lookupMx, systemDns } from '../leads/verify/mx.js';
+import { guardedFetch } from '../profile/guarded-fetch.js';
 import { workerProbesPerMinute, workerSessionsPerMinute } from '../tools/deps.js';
 import type { PipelineDeps } from './pipeline.js';
 
 /** One request per second per host, for pages and robots.txt alike. */
 export const CRAWL_INTERVAL_MS = 1_000;
+
+/**
+ * The fetch for every third party URL the worker reads: crawled sites, their
+ * robots.txt, search and map APIs. Each request and each redirect hop
+ * connects only to a public address, so a crawled site cannot point the
+ * worker at the VPS's own services (localhost, 10.0.0.0/8, cloud metadata).
+ * The port 25 probe is SMTP over its own sockets and the SOCKS relay on
+ * 127.0.0.1:1081, so it does not pass through here.
+ */
+export function workerFetch(): FetchLike {
+  return guardedFetch({ allowPrivate: false });
+}
+
+/** The crawl's fetch, rate limiter and robots cache, every request guarded. */
+export function workerCrawlDeps(limiter: RateLimiter, fetch: FetchLike = workerFetch()): CrawlDeps {
+  return { fetch, limiter, robots: new RobotsCache({ fetch, limiter }) };
+}
 
 /** Production wiring of the pipeline from the environment. */
 export function createPipelineDeps(sql: Sql, env: Env, log: Logger): PipelineDeps {
@@ -23,13 +43,14 @@ export function createPipelineDeps(sql: Sql, env: Env, log: Logger): PipelineDep
   const alert = createAlerter({ sql, log, apiKey: env.DAY3_API_KEY, to: env.ALERT_EMAIL_TO, from: env.ALERT_EMAIL_FROM });
   const secrets = env.SECRETS_KEY ? createSecrets(env.SECRETS_KEY) : null;
   const ai = createAiFromEnv(sql, log, secrets);
+  const fetch = workerFetch();
   // One limiter and robots cache, so list pages read by plain-words searches and crawls share the per host rate.
-  const crawl = { limiter, robots: new RobotsCache({ limiter }) };
+  const crawl = workerCrawlDeps(limiter, fetch);
   return {
     sql,
     log,
     ai,
-    adapters: createAdapters(env, { sql, ai, crawl, alert, secrets }),
+    adapters: createAdapters(env, { fetch, sql, ai, crawl, alert, secrets }),
     alert,
     // With Serper as primary or fallback, each provider's budget is checked by paid-search.ts instead.
     braveBudget:

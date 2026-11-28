@@ -29,7 +29,7 @@ import { sendTick } from '../sending/sender.js';
 import { VERSION } from '../version.js';
 import { DELIVERY_BATCH, deliverDue } from '../webhooks/deliver.js';
 import { httpSender } from '../webhooks/send.js';
-import { createPipelineDeps } from './deps.js';
+import { createPipelineDeps, workerFetch } from './deps.js';
 import { Runner } from './runner.js';
 
 const FEED_TICK_MS = 60_000;
@@ -98,7 +98,7 @@ purgeTimer.unref();
 
 // The feed and drops: every minute, collect from the sources that are due,
 // then turn due drops into searches. Both are safe from several workers.
-const collectors = createCollectors({ productHuntToken: env.PRODUCT_HUNT_TOKEN });
+const collectors = createCollectors({ productHuntToken: env.PRODUCT_HUNT_TOKEN, fetch: workerFetch() });
 let feedBusy = false;
 async function runFeed(): Promise<void> {
   if (feedBusy || stopping) return;
