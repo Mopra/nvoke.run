@@ -7,6 +7,7 @@ import { registerAiKey, type AiKeyOverrides } from './ai-key.js';
 import { registerApiKeys } from './api-keys.js';
 import { registerDesktop } from './desktop.js';
 import { registerDrops } from './drops.js';
+import { registerEmailFormats, type EmailFormatsOverrides } from './public-email-formats.js';
 import { registerHealth } from './health.js';
 import { registerLeads } from './leads.js';
 import { registerMcp } from './mcp.js';
@@ -27,7 +28,8 @@ export type RouteOverrides = AgentsOverrides &
   SiteProfileOverrides &
   AiKeyOverrides &
   SendingOverrides &
-  ToolsOverrides;
+  ToolsOverrides &
+  EmailFormatsOverrides;
 
 /** Order matters: Fastify registers in this order. The public routes come last. */
 export const routes: RouteRegistrar<RouteOverrides>[] = [
@@ -51,4 +53,5 @@ export const routes: RouteRegistrar<RouteOverrides>[] = [
   registerSiteShot,
   registerPrivacy,
   registerTools,
+  registerEmailFormats,
 ];

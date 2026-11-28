@@ -8,6 +8,7 @@ import { metaEndpoints } from './catalog/meta.ts';
 import { privacyEndpoints } from './catalog/privacy.ts';
 import { searchChangeTools, searchEndpoints, searchErrors, searchTools } from './catalog/searches.ts';
 import { toolEndpoints, toolErrors } from './catalog/tools.ts';
+import { emailFormatEndpoints } from './catalog/email-formats.ts';
 import type { Endpoint, McpTool } from './catalog/types.ts';
 import { webhookEndpoints, webhookErrors, webhookTools } from './catalog/webhooks.ts';
 
@@ -36,6 +37,7 @@ export const ENDPOINTS: Endpoint[] = [
   ...agentEndpoints,
   ...privacyEndpoints,
   ...toolEndpoints,
+  ...emailFormatEndpoints,
   ...metaEndpoints,
 ];
 

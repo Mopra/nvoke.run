@@ -60,6 +60,8 @@ describe('catalog order', () => {
       'toolVerifyEmail',
       'toolExtractEmails',
       'toolEmailAuth',
+      'listEmailFormats',
+      'getEmailFormat',
       'openapi',
       'health',
     ]);

@@ -13,4 +13,5 @@ export * from './site-profile.ts';
 export * from './webhooks.ts';
 export * from './mcp.ts';
 export * from './tools.ts';
+export * from './seo-email-formats.ts';
 export * from './sending.ts';
