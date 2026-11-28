@@ -11,6 +11,8 @@
 
 ## Lately
 
+- 2026-11-29 Woken: drop-names quest stopped while waiting on its own poll; no session held it, so only noted it (work in b8b2376, merge still due).
+
 - 2026-11-29 Woken: desk-only fit quest stopped without completed but was done (7222c05, 1818 tests green). Noted it only.
 - 2026-11-29 Woken: "Launch day 4" vs "Launch day 1". Kept apart, day 4 needs day 1 (PH post scheduled) first; noted After: and Model: sonnet.
 - 2026-11-29 Woken: buyer list pool quest stopped but was already done (3 commits, 1798 tests green). Noted it; deploy is the human's, rename quest is queued.
