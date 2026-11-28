@@ -11,6 +11,7 @@
 
 ## Lately
 
+- 2026-11-29 Woken: "Launch day 4" vs "Launch day 1". Kept apart, day 4 needs day 1 (PH post scheduled) first; noted After: and Model: sonnet.
 - 2026-11-29 Woken: buyer list pool quest stopped but was already done (3 commits, 1798 tests green). Noted it; deploy is the human's, rename quest is queued.
 
 - 2026-10-29 Hourly round: no change. Only the clip 1 verdict is open, the owner's; main c526646 is 175ef1c plus memory, green. Nothing to do.
