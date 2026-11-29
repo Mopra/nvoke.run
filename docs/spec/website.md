@@ -1,3 +1,12 @@
 # Website (nvoke.run)
 
 Landing page whose every call to action is "Start free" (`/sign-up`, then the web app), with nvoke Desktop as the premium native app, `/agents` (the API, MCP and agent sign-up), `/docs` (quickstart, `/docs/api` rendered from the catalog, `/docs/mcp`, `/docs/agents`), `/claim` (an agent-created account's owner takes it over; Clerk, like `/desktop`), `/llms.txt` and `/agents.md` (generated from the catalog for agents), pricing (one slider over the plan ladder, no feature grid), a `/desktop/billing` page for checkout, `/download` as the nvoke Desktop page (Windows, macOS, Linux from the latest GitHub Release, plus what the app adds), `/bot` page explaining nvokebot and how to block or opt out, `/opt-out` (address or whole domain, calls `POST /v1/privacy/opt-out`), `/tools` (free email verifier, website email extractor and SPF and DMARC checker, see [Free tools](free-tools.md)), `/privacy` in Danish and English including the Article 14 notice for people whose addresses we collect, and `/terms` with the customer duties listed under [Privacy](privacy.md).
+
+## Comparisons and alternatives
+
+`/vs/<slug>` (nvoke against one tool: a price calculator, their plans, who wins where, FAQ) and `/alternatives/<slug>` (why people leave that tool, when to stay, nvoke plus two or three real options, a price table at 1,000 and 10,000 verified emails a month, FAQ), each with an index. One slug list for both, in `apps/site/lib/vs.ts`: hunter, snov, apollo, zerobounce, neverbounce, rocketreach, lusha, skrapp, voila-norbert, seamless-ai, kaspr, findymail, prospeo, dropcontact, anymail-finder.
+
+- Competitor prices live in `lib/vs.ts`, read from the vendor's own pricing page, with the date (`readOn`). Update numbers and date together. Only free allowances that refill monthly count as a $0 plan; one-off trials do not. A vendor with no per-email price (Seamless.AI publishes none, Kaspr sells unlimited seats) sets `noQuote` and gets a plan list instead of a calculator.
+- nvoke's own prices always come from the shared ladder through `lib/pricing.ts`, never typed into copy. Alternatives prices and the "cheapest" FAQ answer are computed (`lib/alternatives.ts`).
+- Every page says plainly where the other tool wins. No made-up numbers, no claims about a competitor that its own pages do not support.
+- Words: `app/vs/content.ts` and `lib/alternatives.ts`. Both page kinds emit FAQPage JSON-LD.
