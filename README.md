@@ -117,3 +117,11 @@ Bump `apps/desktop/package.json` version, then push a tag such as `v0.1.0`.
 The release workflow builds an NSIS installer (Windows), a dmg (macOS) and an
 AppImage (Linux) and attaches them to a GitHub Release. Builds are not code
 signed yet.
+
+## Made by Pradsgaard Labs
+
+exit1, Day3 and nvoke are made by Pradsgaard Labs, a small software studio in Denmark.
+
+- **exit1** ([exit1.dev](https://exit1.dev), [GitHub](https://github.com/Mopra/exit1.dev)): uptime monitoring for websites, APIs and servers.
+- **Day3** ([day3.app](https://day3.app), [GitHub](https://github.com/Mopra/day3.app)): marketing and transactional email for small SaaS teams, billed by sends.
+- **nvoke** ([nvoke.run](https://nvoke.run), [GitHub](https://github.com/Mopra/nvoke.run)): a lead finder for companies and the contact details they publish on their own websites.
