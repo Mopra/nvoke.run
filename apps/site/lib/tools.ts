@@ -1,5 +1,13 @@
 /** The free tools on nvoke.run/tools. No sign-in, rate limited per network. */
-export type ToolSlug = 'email-verifier' | 'website-email-extractor' | 'spf-dmarc-checker';
+export type ToolSlug =
+  | 'email-verifier'
+  | 'email-finder'
+  | 'email-permutator'
+  | 'website-email-extractor'
+  | 'catch-all-checker'
+  | 'mx-lookup'
+  | 'disposable-email-checker'
+  | 'spf-dmarc-checker';
 
 export type Tool = {
   slug: ToolSlug;
@@ -21,11 +29,46 @@ export const tools: Tool[] = [
     description: 'Ask the mail server if an address exists. Nothing gets sent.',
   },
   {
+    slug: 'email-finder',
+    href: '/tools/email-finder',
+    name: 'Email finder',
+    short: 'Email finder',
+    description: 'A name and a company domain in, the work address out, checked with its mail server.',
+  },
+  {
+    slug: 'email-permutator',
+    href: '/tools/email-permutator',
+    name: 'Email permutator',
+    short: 'Permutator',
+    description: 'Every common address format for a name and a domain. Copy them or download a CSV.',
+  },
+  {
     slug: 'website-email-extractor',
     href: '/tools/website-email-extractor',
     name: 'Website email extractor',
     short: 'Email extractor',
     description: 'Read a company’s website and list the email addresses it publishes.',
+  },
+  {
+    slug: 'catch-all-checker',
+    href: '/tools/catch-all-checker',
+    name: 'Catch-all checker',
+    short: 'Catch-all',
+    description: 'Find out if a domain accepts mail for any address, real or made up.',
+  },
+  {
+    slug: 'mx-lookup',
+    href: '/tools/mx-lookup',
+    name: 'MX lookup',
+    short: 'MX lookup',
+    description: 'A domain’s MX records and who runs its mail: Google, Microsoft, a gateway or its own server.',
+  },
+  {
+    slug: 'disposable-email-checker',
+    href: '/tools/disposable-email-checker',
+    name: 'Disposable email checker',
+    short: 'Disposable',
+    description: 'Spot throwaway addresses and domains before they get into your list.',
   },
   {
     slug: 'spf-dmarc-checker',

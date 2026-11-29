@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { RevealHeading } from '@/components/site/home/reveal';
 import { Container } from '@/components/site/section';
 import { AuthDemo, ExtractDemo, VerifyDemo } from '@/components/site/tools/displays';
+import { CatchAllDemo, DisposableDemo, FinderDemo, MxDemo, PermutatorDemo } from '@/components/site/tools/demos';
 import { JsonLd } from '@/components/site/tools/json-ld';
 import { SplitSection, ToolsCtaBand, type ToolFaq } from '@/components/site/tools/tool-page';
 import { Faq } from '@/components/site/faq';
@@ -11,10 +12,10 @@ import { site } from '@/lib/site';
 import { toolBySlug, tools, toolOpenGraph, type ToolSlug } from '@/lib/tools';
 
 const description =
-  'Free email tools from nvoke: verify an email address with its mail server, find the emails on a company website, and check SPF, DMARC and DKIM. No sign-up.';
+  'Free email tools from nvoke: find a work email by name, verify an address with its mail server, list a website’s emails, check catch-all, MX, disposable domains, SPF and DMARC. No sign-up.';
 
 export const metadata: Metadata = {
-  title: 'Free email tools: verifier, extractor, SPF and DMARC checker',
+  title: 'Free email tools: finder, verifier, catch-all, MX and SPF checks',
   description,
   alternates: { canonical: '/tools' },
   openGraph: toolOpenGraph('Free email tools', description, '/tools'),
@@ -22,7 +23,12 @@ export const metadata: Metadata = {
 
 const DEMOS: Record<ToolSlug, ReactNode> = {
   'email-verifier': <VerifyDemo compact />,
+  'email-finder': <FinderDemo compact />,
+  'email-permutator': <PermutatorDemo compact />,
   'website-email-extractor': <ExtractDemo compact />,
+  'catch-all-checker': <CatchAllDemo compact />,
+  'mx-lookup': <MxDemo compact />,
+  'disposable-email-checker': <DisposableDemo compact />,
   'spf-dmarc-checker': <AuthDemo compact />,
 };
 
@@ -34,9 +40,24 @@ const PROBLEMS: { symptom: string; why: string; tool: ToolSlug }[] = [
     tool: 'email-verifier',
   },
   {
+    symptom: 'You have a name, not an address',
+    why: 'Rank the likely formats and ask the mail server which one exists.',
+    tool: 'email-finder',
+  },
+  {
     symptom: 'You guessed firstname@company.com',
     why: 'Guesses bounce and burn your domain. Check it first.',
     tool: 'email-verifier',
+  },
+  {
+    symptom: 'You need every way to spell an address',
+    why: 'All the common formats for a name, in order, as a list or a CSV.',
+    tool: 'email-permutator',
+  },
+  {
+    symptom: 'Every address on a domain comes back valid',
+    why: 'The domain may accept anything. Then valid means nothing.',
+    tool: 'catch-all-checker',
   },
   {
     symptom: 'You have a company, not a contact',
@@ -47,6 +68,16 @@ const PROBLEMS: { symptom: string; why: string; tool: ToolSlug }[] = [
     symptom: 'The contact page is a form',
     why: 'The imprint, privacy or team page often lists one anyway.',
     tool: 'website-email-extractor',
+  },
+  {
+    symptom: 'You want to know who runs their mail',
+    why: 'Google, Microsoft, a gateway or their own server. It changes what a check can prove.',
+    tool: 'mx-lookup',
+  },
+  {
+    symptom: 'Sign-ups with throwaway addresses',
+    why: 'Catch disposable domains, and the new ones that use the same mail servers.',
+    tool: 'disposable-email-checker',
   },
   {
     symptom: 'Your mail lands in spam',
@@ -128,11 +159,11 @@ export default function ToolsPage() {
             <p className="cap text-primary">Free &#183; No sign-up</p>
             <RevealHeading as="h1" className="mt-6 text-display font-light" lines={['Free email tools.']} />
             <p className="mt-6 max-w-lg text-lede text-pretty text-muted-foreground">
-              Check an address. Find a site’s emails. Fix what sends you to spam. On the engine that runs nvoke.
+              Find an address. Check it. Find a site’s emails. Fix what sends you to spam. On the engine that runs nvoke.
             </p>
           </div>
 
-          <ol className="mt-16 grid gap-x-8 gap-y-16 sm:mt-24 md:grid-cols-3">
+          <ol className="mt-16 grid gap-x-8 gap-y-16 sm:mt-24 md:grid-cols-2 lg:grid-cols-3">
             {tools.map((tool, i) => (
               <li key={tool.slug}>
                 <Link

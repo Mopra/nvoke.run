@@ -49,8 +49,13 @@ export async function postTool<S extends z.ZodType>(
 }
 
 /** Puts the checked value in the address bar, so the page can be shared. */
-export function shareInUrl(key: 'email' | 'domain', value: string) {
+export function shareInUrl(key: 'email' | 'domain' | 'q', value: string) {
+  shareParamsInUrl({ [key]: value });
+}
+
+/** Puts several checked values in the address bar, like the finder's name and domain. */
+export function shareParamsInUrl(params: Record<string, string>) {
   const url = new URL(window.location.href);
-  url.search = new URLSearchParams({ [key]: value }).toString();
+  url.search = new URLSearchParams(params).toString();
   window.history.replaceState(null, '', url);
 }
