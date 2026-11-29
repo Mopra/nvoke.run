@@ -11,7 +11,7 @@ import type { Sql } from 'postgres';
 import type { LeadListResponse, LeadListSummary, LeadListsResponse } from '@nvoke/shared';
 import { isFirstName } from '../leads/extract.js';
 import { domainHash } from '../leads/suppression.js';
-import { mailProvider } from '../leads/verify/pacing.js';
+import { mailProvider as sharedMailProvider } from '../leads/verify/providers.js';
 import { COUNTRY_NAMES, cityBySlug, cityForAddress, cityForSearchLocation, type City } from './cities.js';
 import { tradeBySlug, tradeForCategory, tradeForNiche, type Trade } from './trades.js';
 
@@ -92,35 +92,9 @@ export function isBusinessName(name: string, trade: Trade): boolean {
   return words.some((w) => tradeWords.has(w) || BUSINESS_WORDS.has(w));
 }
 
-/** The provider name a reader knows, from an MX host. */
+/** The provider name a reader knows, from an MX host, by the shared list (leads/verify/providers.ts). */
 export function providerName(mxHost: string): string {
-  const p = mailProvider(mxHost);
-  if (p === 'google') return 'Google Workspace';
-  if (p === 'outlook') return 'Microsoft 365';
-  const named: Record<string, string> = {
-    'zoho.com': 'Zoho Mail',
-    'zoho.eu': 'Zoho Mail',
-    'secureserver.net': 'GoDaddy',
-    'ionos.com': 'IONOS',
-    'ionos.de': 'IONOS',
-    '1and1.com': 'IONOS',
-    'ovh.net': 'OVHcloud',
-    'one.com': 'one.com',
-    'protonmail.ch': 'Proton Mail',
-    'yahoodns.net': 'Yahoo',
-    'icloud.com': 'iCloud',
-    'mimecast.com': 'Mimecast',
-    'pphosted.com': 'Proofpoint',
-    'ppe-hosted.com': 'Proofpoint',
-    'barracudanetworks.com': 'Barracuda',
-    'messagingengine.com': 'Fastmail',
-    'emailsrvr.com': 'Rackspace',
-    'hostinger.com': 'Hostinger',
-    'mailgun.org': 'Mailgun',
-    'titan.email': 'Titan',
-    'simply.com': 'Simply',
-  };
-  return named[p] ?? 'Other';
+  return sharedMailProvider(mxHost)?.name ?? 'Other';
 }
 
 /** Turns company rows into the page index. Pure, so it is tested without a database. */
