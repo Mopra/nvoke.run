@@ -66,6 +66,8 @@ describe('catalog order', () => {
       'toolDisposable',
       'listEmailFormats',
       'getEmailFormat',
+      'leadListsIndex',
+      'leadList',
       'openapi',
       'health',
     ]);
