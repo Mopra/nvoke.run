@@ -1,0 +1,78 @@
+{
+ "scale": 1,
+ "theme": "light",
+ "jobs": [
+  {
+   "url": "gallery.html?f=1",
+   "out": "01-hero.png",
+   "w": 1270,
+   "h": 760,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  },
+  {
+   "url": "gallery.html?f=2",
+   "out": "02-website.png",
+   "w": 1270,
+   "h": 760,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  },
+  {
+   "url": "gallery.html?f=3",
+   "out": "03-search-running.png",
+   "w": 1270,
+   "h": 760,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  },
+  {
+   "url": "gallery.html?f=4",
+   "out": "04-verified-results.png",
+   "w": 1270,
+   "h": 760,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  },
+  {
+   "url": "gallery.html?f=5",
+   "out": "05-verifier.png",
+   "w": 1270,
+   "h": 760,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  },
+  {
+   "url": "gallery.html?f=6",
+   "out": "06-pricing.png",
+   "w": 1270,
+   "h": 760,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  },
+  {
+   "url": "gallery.html?f=7",
+   "out": "07-api-mcp.png",
+   "w": 1270,
+   "h": 760,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  },
+  {
+   "url": "gallery.html?f=8",
+   "out": "08-desktop-quick-search.png",
+   "w": 1270,
+   "h": 760,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  },
+  {
+   "url": "gallery.html?f=thumb",
+   "out": "thumbnail.png",
+   "w": 240,
+   "h": 240,
+   "delay": 300,
+   "ready": "(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)})()"
+  }
+ ]
+}

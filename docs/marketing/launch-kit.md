@@ -249,6 +249,19 @@ Link: `https://nvoke.run/tools/email-verifier`. HN wants something people can tr
 
 Use real searches only, never a Danish target, and blur personal addresses (rules in `docs/marketing/demo-video.md`).
 
+**Gallery** (built 2026-11-29, upload in this order from `docs/marketing/producthunt/`):
+
+1. `01-hero.png`: "Find companies. Get emails that work." and the Sonar eval figures.
+2. `02-website.png`: start from your website, the profile and suggested searches (desktop).
+3. `03-search-running.png`: a Sonar search for MSPs running, 248 companies, 563 emails.
+4. `04-verified-results.png`: verified people, names and personal local parts blurred.
+5. `05-verifier.png`: the free email verifier on hello@nvoke.run (a catch-all result, ACCEPTS EVERYTHING; retake on an address that reads DELIVERABLE if you want one).
+6. `06-pricing.png`: the price ladder, 50 free to 60,000.
+7. `07-api-mcp.png`: the MCP server, its tools, REST, OpenAPI, webhooks.
+8. `08-desktop-quick-search.png`: desktop quick search on Ctrl+Shift+Space.
+
+Thumbnail: `thumbnail.png` (240x240). Source: `gallery.html` and `src/`; rerender with `render.cjs` (usage at its top). If the demo video goes in, it goes first.
+
 **Timing:** 00:01 Pacific on a Tuesday to Thursday. Reply to every comment that day.
 
 ### Indie Hackers

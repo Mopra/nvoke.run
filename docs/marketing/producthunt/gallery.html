@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nvoke Product Hunt gallery</title>
+<!--
+  Source for the Product Hunt gallery (docs/marketing/launch-kit.md, section 4).
+  Open with ?f=1 to ?f=8 for one 1270x760 frame, ?f=thumb for the 240x240
+  thumbnail, or no query for all of them. render.json turns them into PNGs.
+  Colors come from packages/theme/field.css; fonts from the site's fontsource
+  packages (run pnpm install first).
+-->
+<link rel="stylesheet" href="../../../packages/theme/field.css">
+<style>
+  @font-face { font-family: "Space Grotesk Variable"; font-weight: 300 700; src: url("../../../apps/site/node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono Variable"; font-weight: 100 800; src: url("../../../apps/site/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Doto Variable"; font-weight: 100 900; src: url("../../../apps/site/node_modules/@fontsource-variable/doto/files/doto-latin-wght-normal.woff2") format("woff2"); }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--muted); }
+  body { font-family: var(--font-sans); color: var(--foreground); -webkit-font-smoothing: antialiased; }
+  body.all { display: flex; flex-direction: column; gap: 24px; padding: 24px; align-items: center; }
+  body.one .frame:not(.on) { display: none; }
+
+  .frame { position: relative; width: 1270px; height: 760px; overflow: hidden; background: var(--background); }
+  .thumb { width: 240px; height: 240px; }
+
+  /* The rail along the top: brand on the left, the frame number on the right. */
+  .rail { position: absolute; top: 36px; left: 64px; right: 64px; display: flex; align-items: center; gap: 12px; }
+  .rail img { width: 30px; height: 30px; }
+  .rail .word { font-size: 24px; font-weight: 400; letter-spacing: -0.01em; }
+  .rail .count { margin-left: auto; }
+
+  .cap { font-family: var(--font-mono); font-size: 13px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); }
+  .cap.lit { color: var(--primary); }
+  .led { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 7px var(--glow); vertical-align: 1px; margin-right: 10px; }
+
+  .head { position: absolute; top: 104px; left: 64px; right: 64px; }
+  .head h1 { margin-top: 14px; font-size: 54px; line-height: 1.05; font-weight: 300; letter-spacing: -0.025em; }
+  .head p { margin-top: 14px; max-width: 900px; font-size: 20px; line-height: 1.45; color: var(--muted-foreground); }
+
+  /* A screenshot sits on a plate that runs off the foot of the frame. */
+  .shot { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 8px; overflow: hidden; background: var(--card);
+    border: 1px solid var(--border); box-shadow: 0 1px 0 var(--highlight) inset, 0 24px 60px -18px var(--shadow-strong), 0 2px 6px var(--shadow-color); }
+  .shot img { display: block; }
+
+  .key { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 5px; font-family: var(--font-mono); font-size: 14px; font-weight: 500;
+    letter-spacing: 0.08em; text-transform: uppercase; background: var(--secondary); color: var(--secondary-foreground);
+    box-shadow: inset 0 1px 0 var(--highlight), inset 0 -2px 0 var(--border), 0 2px 0 var(--shadow-strong), 0 4px 10px var(--shadow-color); }
+  .key.dark { background: var(--foreground); color: var(--background); box-shadow: inset 0 -2px 0 var(--screen), 0 2px 0 var(--shadow-strong), 0 4px 10px var(--shadow-color); }
+  .key.orange { background: var(--primary); color: var(--primary-foreground); box-shadow: inset 0 1px 0 var(--highlight), inset 0 -2px 0 var(--border), 0 2px 0 var(--shadow-strong), 0 6px 18px var(--glow); }
+  .keys { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  /* The black display. */
+  .screen { background: var(--screen); color: var(--screen-foreground); border-radius: 8px; box-shadow: inset 0 1px 0 var(--accent), 0 30px 60px -20px var(--shadow-strong); }
+  .screen .cap { color: color-mix(in oklch, var(--screen-foreground) 55%, transparent); }
+  .screen .cap.lit { color: var(--primary); }
+  .lcd { font-family: var(--font-lcd); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--screen-foreground);
+    text-shadow: 0 0 12px color-mix(in oklch, var(--screen-foreground) 45%, transparent); line-height: 1; position: relative; display: inline-block; }
+  .lcd .ghost { position: absolute; right: 0; top: 0; color: var(--screen-dim); text-shadow: none; z-index: 0; }
+  .lcd .on { position: relative; z-index: 1; }
+  .meter { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
+  .meter i { height: 12px; border-radius: 1px; background: var(--primary); box-shadow: 0 0 8px var(--glow); }
+  .mono { font-family: var(--font-mono); }
+  .rule { border-top: 1px solid var(--screen-dim); }
+
+  /* 1. Hero */
+  .hero .left { position: absolute; left: 64px; top: 190px; width: 660px; }
+  .hero h1 { margin-top: 22px; font-size: 64px; line-height: 1.02; font-weight: 300; letter-spacing: -0.03em; }
+  .hero p { margin-top: 26px; font-size: 21px; line-height: 1.45; color: var(--muted-foreground); max-width: 600px; }
+  .hero .keys { margin-top: 36px; }
+  .hero .free { margin-top: 24px; }
+  .hero .screen { position: absolute; right: 64px; top: 180px; width: 470px; padding: 34px 36px 36px; }
+
+  /* 7. Agents */
+  .agents .screen { position: absolute; left: 64px; top: 320px; width: 760px; padding: 32px 34px 36px; font-family: var(--font-mono); font-size: 15px; line-height: 1.7; }
+  .agents .prompt { color: var(--primary); }
+  .agents .tools { margin-top: 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 18px; font-size: 14.5px; color: color-mix(in oklch, var(--screen-foreground) 85%, transparent); }
+  .agents .tools span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--chart-1); box-shadow: 0 0 6px var(--chart-1); margin-right: 10px; vertical-align: 2px; }
+  .agents .list { position: absolute; right: 64px; top: 320px; width: 330px; }
+  .agents .list div { display: flex; justify-content: space-between; align-items: baseline; padding: 15px 0; border-top: 1px solid var(--input); }
+  .agents .list div:last-child { border-bottom: 1px solid var(--input); }
+  .agents .list b { font-family: var(--font-mono); font-weight: 500; font-size: 16px; letter-spacing: 0.04em; }
+
+  /* Thumbnail */
+  .thumb { display: grid; place-items: center; background: var(--screen); }
+  .thumb img { width: 132px; height: 132px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Hero: the one line pitch -->
+<section class="frame hero" data-f="1">
+  <div class="rail"><img src="../../../apps/site/app/icon.svg" alt=""><span class="word">nvoke</span><span class="cap count">01 / 08</span></div>
+  <div class="left">
+    <div class="cap lit">Find · Crawl · Verify</div>
+    <h1>Find companies.<br>Get emails that work.</h1>
+    <p>nvoke reads each company's own website today and asks the mail server if the mailbox exists. You pay for valid emails only.</p>
+    <div class="keys"><span class="key">Web app</span><span class="key">Desktop</span><span class="key">REST API</span><span class="key dark">MCP</span></div>
+    <div class="cap free">50 verified emails a month, free</div>
+  </div>
+  <div class="screen">
+    <div class="cap"><span class="led"></span>Sonar · our own test search</div>
+    <div style="margin-top:30px"><span class="lcd" style="font-size:112px"><span class="ghost">888</span><span class="on">270</span></span></div>
+    <div class="cap lit" style="margin-top:14px">Verified emails</div>
+    <div class="meter" style="margin-top:26px"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="rule" style="margin-top:28px; padding-top:22px; display:grid; grid-template-columns:1fr 1fr; gap:12px">
+      <div><div class="cap">Minutes</div><div style="margin-top:12px"><span class="lcd" style="font-size:46px"><span class="ghost">88</span><span class="on">24</span></span></div></div>
+      <div><div class="cap">Name and title</div><div style="margin-top:12px"><span class="lcd" style="font-size:46px"><span class="on">83%</span></span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Start from your website -->
+<section class="frame" data-f="2">
+  <div class="rail"><img src="../../../apps/site/app/icon.svg" alt=""><span class="word">nvoke</span><span class="cap count">02 / 08</span></div>
+  <div class="head">
+    <div class="cap lit">Start from your website</div>
+    <h1>Paste your site. Get the searches.</h1>
+    <p>nvoke reads your own website and suggests the searches that find your buyers.</p>
+  </div>
+  <div class="shot" style="top:300px; width:1000px"><img src="src/website.png" style="width:1000px" alt=""></div>
+</section>
+
+<!-- 3. A search running -->
+<section class="frame" data-f="3">
+  <div class="rail"><img src="../../../apps/site/app/icon.svg" alt=""><span class="word">nvoke</span><span class="cap count">03 / 08</span></div>
+  <div class="head">
+    <div class="cap lit">Sonar</div>
+    <h1>Describe your buyer. Watch it work.</h1>
+    <p>Sonar has Claude plan the searches and score every company for fit.</p>
+  </div>
+  <div class="shot" style="top:262px; width:1000px"><img src="src/running.png" style="width:1000px" alt=""></div>
+</section>
+
+<!-- 4. Verified results -->
+<section class="frame" data-f="4">
+  <div class="rail"><img src="../../../apps/site/app/icon.svg" alt=""><span class="word">nvoke</span><span class="cap count">04 / 08</span></div>
+  <div class="head">
+    <div class="cap lit">Verified results</div>
+    <h1>Pay for valid emails only.</h1>
+    <p>Invalid, risky, catch-all and unknown are free. Export a CSV or use the API.</p>
+  </div>
+  <div class="shot" style="top:282px; width:1110px">
+    <div style="padding:14px 0 10px; display:flex; justify-content:center; border-bottom:1px solid var(--border)"><img src="src/results-toolbar.png" style="width:946px" alt=""></div>
+    <img src="src/results-rows.png" style="width:1110px" alt="">
+  </div>
+</section>
+
+<!-- 5. Free verifier -->
+<section class="frame" data-f="5">
+  <div class="rail"><img src="../../../apps/site/app/icon.svg" alt=""><span class="word">nvoke</span><span class="cap count">05 / 08</span></div>
+  <div class="head">
+    <div class="cap lit">Free tool · No sign-up</div>
+    <h1>A free email verifier.</h1>
+    <p>Paste an address. Its own mail server says if the mailbox exists. Nothing gets sent.</p>
+  </div>
+  <div class="shot" style="top:270px; width:900px"><img src="src/verifier.png" style="width:900px" alt=""></div>
+</section>
+
+<!-- 6. Price ladder -->
+<section class="frame" data-f="6">
+  <div class="rail"><img src="../../../apps/site/app/icon.svg" alt=""><span class="word">nvoke</span><span class="cap count">06 / 08</span></div>
+  <div class="head">
+    <div class="cap lit">Pricing</div>
+    <h1>One plan. Every feature.</h1>
+    <p>Only addresses that verify as valid count. No overage, ever.</p>
+  </div>
+  <div class="shot" style="top:270px; width:960px"><img src="src/pricing.png" style="width:960px" alt=""></div>
+</section>
+
+<!-- 7. API and MCP -->
+<section class="frame agents" data-f="7">
+  <div class="rail"><img src="../../../apps/site/app/icon.svg" alt=""><span class="word">nvoke</span><span class="cap count">07 / 08</span></div>
+  <div class="head">
+    <div class="cap lit">For code and agents</div>
+    <h1>Your agent can run it.</h1>
+    <p>An agent can sign up by itself. The human claims the account.</p>
+  </div>
+  <div class="screen">
+    <div class="cap" style="font-size:12.5px"><span class="led"></span>Remote MCP server</div>
+    <div style="margin-top:18px"><span class="prompt">$ </span>claude mcp add --transport http nvoke \</div>
+    <div style="padding-left:2ch">https://api.nvoke.run/mcp</div>
+    <div class="tools">
+      <span>start_search</span><span>wait_for_search</span><span>get_leads</span>
+      <span>search_more</span><span>get_company</span><span>export_csv</span>
+      <span>create_drop</span><span>run_drop</span><span>create_webhook</span>
+      <span>list_searches</span><span>cancel_search</span><span>get_account</span>
+      <span>get_search</span><span>delete_search</span><span>list_drops</span>
+    </div>
+  </div>
+  <div class="list">
+    <div><b>REST API</b><span class="cap">Bearer key</span></div>
+    <div><b>OpenAPI 3.1</b><span class="cap">Spec</span></div>
+    <div><b>MCP</b><span class="cap">api.nvoke.run/mcp</span></div>
+    <div><b>Webhooks</b><span class="cap">search.finished</span></div>
+    <div><b>/llms.txt</b><span class="cap">For agents</span></div>
+    <div><b>/agents.md</b><span class="cap">For agents</span></div>
+  </div>
+</section>
+
+<!-- 8. Desktop quick search -->
+<section class="frame" data-f="8">
+  <div class="rail"><img src="../../../apps/site/app/icon.svg" alt=""><span class="word">nvoke</span><span class="cap count">08 / 08</span></div>
+  <div class="head">
+    <div class="cap lit">nvoke Desktop · Windows, macOS, Linux</div>
+    <h1>Quick search from any app.</h1>
+    <p>One hotkey opens it. Grab from screen, and a local render for sites the server cannot read.</p>
+  </div>
+  <div class="keys" style="position:absolute; right:64px; top:150px"><span class="key">Ctrl</span><span class="key">Shift</span><span class="key orange">Space</span></div>
+  <div class="shot" style="top:300px; width:1000px"><img src="src/quick-search.png" style="width:1000px" alt=""></div>
+</section>
+
+<!-- Thumbnail -->
+<section class="frame thumb" data-f="thumb"><img src="../../../apps/site/app/icon.svg" alt=""></section>
+
+<script>
+  const f = new URLSearchParams(location.search).get('f');
+  if (f) {
+    document.body.className = 'one';
+    document.querySelector(`[data-f="${f}"]`).classList.add('on');
+  } else {
+    document.body.className = 'all';
+  }
+</script>
+</body>
+</html>
