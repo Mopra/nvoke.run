@@ -11,6 +11,7 @@ import { LimitKnob, SearchFields } from '@/components/app/search-fields';
 import { APP_FRAME, APP_INSET, BackLink } from '@/components/app/shell';
 import { Button } from '@/components/ui/button';
 import { isQuotaError } from '@/lib/app/api';
+import type { SearchPrefill } from '@/lib/app/entry';
 import { OPEN_FALLBACK_MS, searchPath, stillOpening } from '@/lib/app/navigation';
 import { countryName, formatNumber, searchTitle, WINDOW_LABEL } from '@/lib/app/desktop';
 import { BILLING_PATH, quotaState } from '@/lib/app/quota';
@@ -118,8 +119,8 @@ export function useStartSearch() {
  * has no limit, so its column stays empty. Below the wide layout the columns
  * stack and the limit keys under the sentence stand in for the knob.
  */
-export function NewSearchScreen({ initialKind }: { initialKind: FormKind }) {
-  const [form, setForm] = useState<SearchForm>(() => emptyForm(initialKind));
+export function NewSearchScreen({ initialKind, prefill }: { initialKind: FormKind; prefill?: SearchPrefill }) {
+  const [form, setForm] = useState<SearchForm>(() => ({ ...emptyForm(initialKind), ...prefill }));
   const [touched, setTouched] = useState(false);
   const firstField = useRef<HTMLInputElement>(null);
   const listField = useRef<HTMLTextAreaElement>(null);

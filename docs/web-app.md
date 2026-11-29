@@ -6,7 +6,17 @@ What the web app does is in docs/spec/web-app.md. This is how it is built.
   goes to `/sign-in`). The browser calls `/v1` on the API directly with the
   Clerk session JWT (`lib/app/api.ts`, a fresh `getToken()` per call), so
   the server needs the site origin in `CORS_ORIGINS` and allows GET, POST,
-  PATCH and DELETE.
+  PATCH and DELETE. Right after sign up or sign in Clerk lands on `/app`
+  before it sets the session, so `createWebApi` waits up to about 5 seconds
+  (`TOKEN_WAITS_MS`) for a token before it answers 401. Without that wait a
+  new user's first screen said their session expired and never reached the
+  API (no `accounts` row).
+- Entry params (`lib/app/entry.ts`): `/sign-up` and `/sign-in` carry every
+  query param but Clerk's own into `/app` when done (a `redirect_url` inside
+  `/app` wins). `/app?trade=<what>&city=<where>` (either one is enough, each
+  clipped to 120 characters) redirects to
+  `/app/new?kind=local&trade=…&city=…`, the local form filled in and ready to
+  start. Lead list pages link to `/sign-up?trade=dentists&city=Aarhus`.
 - Data: `lib/app/api.ts` (fetch client, `ApiError`), `lib/app/queries.tsx`
   (React Query hooks with the desktop's keys and polling every 2 seconds),
   `lib/app/drops.ts` (the drop form, a drop's runs and state),

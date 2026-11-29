@@ -131,18 +131,43 @@ async function readError(res: Response): Promise<ErrorBody> {
   return { code: '', billingUrl: null, detail: null };
 }
 
+/**
+ * How long to wait, in turn, for a token that is not there yet. Right after
+ * sign up or sign in, Clerk navigates to /app before it sets the new session,
+ * so the first queries find no token for a moment. Without the wait a new
+ * user's first screen said their session expired and never reached the API.
+ */
+export const TOKEN_WAITS_MS = [100, 200, 400, 800, 1500, 2500] as const;
+
 export interface WebApiOptions {
   baseUrl: string;
   getToken: TokenSource;
   fetch?: typeof fetch;
+  /** Waits between token tries; tests pass a fake. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
-export function createWebApi({ baseUrl, getToken, fetch: fetchImpl = (...args) => fetch(...args) }: WebApiOptions) {
+const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function createWebApi({ baseUrl, getToken, fetch: fetchImpl = (...args) => fetch(...args), sleep = realSleep }: WebApiOptions) {
   const base = baseUrl.replace(/\/+$/, '');
   const enc = encodeURIComponent;
 
+  /** A session token, waiting a few seconds for one that is still being set. Null when signed out. */
+  async function sessionToken(signal?: AbortSignal): Promise<string | null> {
+    const read = () => getToken().catch(() => null);
+    let value = await read();
+    for (const ms of TOKEN_WAITS_MS) {
+      if (value || signal?.aborted) break;
+      await sleep(ms);
+      value = await read();
+    }
+    return value;
+  }
+
   async function send(method: HttpMethod, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-    const token = await getToken().catch(() => null);
+    const token = await sessionToken(signal);
+    if (signal?.aborted) throw new ApiError(0, 'cancelled');
     if (!token) throw new ApiError(401, 'unauthorized');
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (body !== undefined) headers['Content-Type'] = 'application/json';

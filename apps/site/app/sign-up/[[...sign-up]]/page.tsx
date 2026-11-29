@@ -7,6 +7,7 @@ import { DotField } from '@/components/site/auth/dot-field';
 import { LogoLoader } from '@/components/app/motion';
 import { AuthFrame } from '@/components/site/auth-frame';
 import { PLANS } from '@nvoke/shared';
+import { afterAuthPath, type RouteParams } from '@/lib/app/entry';
 
 export const metadata: Metadata = {
   title: 'Start free',
@@ -14,8 +15,11 @@ export const metadata: Metadata = {
 };
 
 // Clerk renders nothing for a visitor who is already signed in, so send them on.
-export default async function SignUpPage() {
-  if ((await auth()).userId) redirect('/app');
+// Query params ride along into /app (lib/app/entry.ts), for a visitor who is
+// already signed in and for one who finishes here, by either way in.
+export default async function SignUpPage({ searchParams }: { searchParams: Promise<RouteParams> }) {
+  const after = afterAuthPath(await searchParams);
+  if ((await auth()).userId) redirect(after);
   return (
     <AuthFrame
       title="Start free"
@@ -32,7 +36,7 @@ export default async function SignUpPage() {
       }
       lede="Runs in your browser. Nothing to install."
     >
-      <SignUp appearance={CLERK_APPEARANCE_UNTITLED} fallback={<LogoLoader label="Loading sign up" />} path="/sign-up" routing="path" signInUrl="/sign-in" fallbackRedirectUrl="/app" />
+      <SignUp appearance={CLERK_APPEARANCE_UNTITLED} fallback={<LogoLoader label="Loading sign up" />} path="/sign-up" routing="path" signInUrl="/sign-in" fallbackRedirectUrl={after} signInFallbackRedirectUrl={after} />
     </AuthFrame>
   );
 }

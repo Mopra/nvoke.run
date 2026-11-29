@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, buildQuery, createWebApi, describeError, isQuotaError } from './api';
+import { ApiError, buildQuery, createWebApi, describeError, isQuotaError, TOKEN_WAITS_MS } from './api';
 
 interface Call {
   url: string;
@@ -138,10 +138,31 @@ describe('createWebApi', () => {
 
   it('never calls the API without a session', async () => {
     const { fetch, calls } = fakeFetch();
-    const api = createWebApi({ baseUrl: 'https://api', getToken: async () => null, fetch });
+    const sleep = vi.fn(async () => {});
+    const api = createWebApi({ baseUrl: 'https://api', getToken: async () => null, fetch, sleep });
     const error = (await api.listSearches().catch((e: unknown) => e)) as ApiError;
     expect(error.status).toBe(401);
     expect(calls).toHaveLength(0);
+    expect(sleep).toHaveBeenCalledTimes(TOKEN_WAITS_MS.length);
+  });
+
+  it('waits for the session Clerk is still setting right after sign up', async () => {
+    // Clerk lands on /app before the new session is set: the first reads find no token.
+    const { fetch, calls } = fakeFetch(json({ searches: [] }));
+    const tokens = [null, null, 'jwt-new'];
+    const sleep = vi.fn(async () => {});
+    const api = createWebApi({ baseUrl: 'https://api', getToken: async () => tokens.shift() ?? null, fetch, sleep });
+    await expect(api.listSearches()).resolves.toEqual([]);
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(headers(calls[0])['Authorization']).toBe('Bearer jwt-new');
+  });
+
+  it('does not wait for a token when it has one', async () => {
+    const { fetch } = fakeFetch(json({ searches: [] }));
+    const sleep = vi.fn(async () => {});
+    const api = createWebApi({ baseUrl: 'https://api', getToken: async () => 't', fetch, sleep });
+    await api.listSearches();
+    expect(sleep).not.toHaveBeenCalled();
   });
 
   it('keeps an error page that is not JSON as a plain status', async () => {
