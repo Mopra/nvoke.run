@@ -4,24 +4,15 @@ import { RevealHeading } from '@/components/site/home/reveal';
 import { Container } from '@/components/site/section';
 import { Button } from '@/components/ui/button';
 import { formatCount, formatPrice, pricing } from '@/lib/pricing';
-import { COMPETITORS, type Competitor } from '@/lib/vs';
+import { COMPETITORS, cheapestPaid, money } from '@/lib/vs';
+
+const NAMES = Object.values(COMPETITORS).map((c) => c.name);
 
 export const metadata: Metadata = {
-  title: 'nvoke vs Hunter, Snov.io and Apollo: price calculators',
-  description:
-    'Compare what a month of verified emails costs on nvoke and on Hunter, Snov.io and Apollo, with an honest list of where each one wins.',
+  title: `nvoke vs ${NAMES.slice(0, 3).join(', ')} and ${NAMES.length - 3} more: honest comparisons`,
+  description: `What a month of verified emails costs on nvoke and on ${NAMES.join(', ')}, with dated prices and a plain list of where each one wins.`,
   alternates: { canonical: '/vs' },
 };
-
-/** The cheapest paid plan a vendor lists, in its own currency. */
-function cheapestPaid(c: Competitor): number | null {
-  const prices = c.plans.map((p) => p.monthly ?? p.annual).filter((p): p is number => p !== null && p > 0);
-  return prices.length ? Math.min(...prices) : null;
-}
-
-function money(c: Competitor, amount: number): string {
-  return c.currency === 'EUR' ? `€${amount}` : `$${amount}`;
-}
 
 export default function VsIndexPage() {
   const free = formatCount(pricing.free.emailsPerMonth);
@@ -34,7 +25,11 @@ export default function VsIndexPage() {
         <p className="cap text-muted-foreground">Compare</p>
         <RevealHeading as="h1" id="vs-title" className="mt-6 max-w-4xl text-display font-light" lines={['nvoke vs the rest.']} />
         <p className="mt-6 max-w-2xl text-lede text-pretty text-muted-foreground">
-          A calculator for what your volume costs on each, and a plain list of where they beat us.
+          What your volume costs on each, and a plain list of where they beat us. Looking for options instead?{' '}
+          <Link href="/alternatives" className="text-foreground underline underline-offset-4">
+            See the alternatives
+          </Link>
+          .
         </p>
         <p className="cap mt-6 text-muted-foreground">
           nvoke: {free} free a month, then from {cheapest}
@@ -54,7 +49,7 @@ export default function VsIndexPage() {
                     <span className="text-title font-light">nvoke vs {c.name}</span>
                     <span className="max-w-2xl text-[15px] text-pretty text-muted-foreground">{c.creditNote}</span>
                     <span className="cap text-muted-foreground">
-                      {from !== null ? `${c.name} paid plans from ${money(c, from)} a month, read ${c.readOn}` : `Prices read ${c.readOn}`}
+                      {from !== null ? `${c.name} paid plans from ${money(c, from)} a month, read ${c.readOn}` : `No published prices, checked ${c.readOn}`}
                     </span>
                   </span>
                   <span className="cap inline-flex items-center gap-2 whitespace-nowrap text-muted-foreground transition-colors group-hover:text-foreground">
