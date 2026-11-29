@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { LiveSearch } from '@/components/mockups/live-search';
 import { Faq, type FaqItem } from '@/components/site/faq';
-import { JsonLd } from '@/components/site/tools/json-ld';
 import { AgentCall, ShortcutKeys } from '@/components/site/home/demos';
 import { LeadCounter } from '@/components/site/home/lead-counter';
 import { Pipeline } from '@/components/site/home/pipeline';
@@ -10,7 +9,6 @@ import { RevealHeading } from '@/components/site/home/reveal';
 import { Container, Eyebrow } from '@/components/site/section';
 import { Button } from '@/components/ui/button';
 import { formatCount, pricing } from '@/lib/pricing';
-import { site } from '@/lib/site';
 
 const freeEmails = formatCount(pricing.free.emailsPerMonth);
 
@@ -55,48 +53,9 @@ const FAQ: FaqItem[] = [
 ];
 
 
-// Who nvoke is and what it costs, for search engines and AI assistants.
-const SITE_JSON_LD = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'Organization',
-      '@id': `${site.url}/#org`,
-      name: site.name,
-      url: site.url,
-      logo: `${site.url}/icon.svg`,
-      email: site.email.hello,
-    },
-    {
-      '@type': 'WebSite',
-      '@id': `${site.url}/#site`,
-      name: site.name,
-      url: site.url,
-      publisher: { '@id': `${site.url}/#org` },
-    },
-    {
-      '@type': 'SoftwareApplication',
-      name: site.name,
-      url: site.url,
-      description: site.description,
-      applicationCategory: 'BusinessApplication',
-      operatingSystem: 'Web, Windows, macOS, Linux',
-      publisher: { '@id': `${site.url}/#org` },
-      offers: {
-        '@type': 'AggregateOffer',
-        priceCurrency: pricing.currency,
-        lowPrice: pricing.free.price,
-        highPrice: pricing.top.price,
-        offerCount: pricing.tiers.length,
-      },
-    },
-  ],
-};
-
 export default function HomePage() {
   return (
     <>
-      <JsonLd data={SITE_JSON_LD} />
       {/* The hero: one line, two keys, and the screen running a search. Nothing boxed. */}
       <section className="pt-20 pb-24 sm:pt-32 sm:pb-36">
         <Container>

@@ -157,6 +157,8 @@ export function llmsText(): string {
 
 > nvoke finds companies, reads their websites for published email addresses and checks each address with its mail server. A web app for people at ${site.url}/app (nothing to install), nvoke Desktop for power users, and a REST API and MCP server for code and AI agents. Agents can sign up without a human.
 
+nvoke is made by Pradsgaard Labs (https://pradsgaardlabs.com), which also makes exit1 (https://exit1.dev) and Day3 (https://day3.app).
+
 Pay only for verified emails: ${PLANS.free.emailsPerMonth} a month free, plans from $${PLANS[PAID_PLANS[0]!].priceUsd}. Emails from a ${ICP_NAME} (\`icp\`) search count ${ICP_WEIGHT_TIMES}. Searches run on nvoke's servers and take several minutes, since every address is checked with its mail server.
 
 ## Docs
