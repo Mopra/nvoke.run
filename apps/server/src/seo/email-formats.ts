@@ -18,6 +18,7 @@ import { domainHash, suppressedAddresses } from '../leads/suppression.js';
 import { isWebmailDomain, registrableDomain } from '../leads/domain.js';
 import { applyPattern, firstNameParts, inferPattern, isRoleLocal, lastNameParts, PATTERN_PRIOR, type PatternId } from '../leads/patterns.js';
 import { lookupMx, type DnsLike } from '../leads/verify/mx.js';
+import { mailProvider } from '../leads/verify/providers.js';
 
 /** Distinct addresses that must follow the dominant pattern. */
 export const MIN_SUPPORT = 3;
@@ -108,48 +109,11 @@ export function isMature(f: DomainFormat): boolean {
   return f.support >= MIN_SUPPORT && f.share >= MIN_SHARE;
 }
 
-/** Mail providers by the registrable domain of the first MX host. */
-const PROVIDERS: Record<string, string> = {
-  'google.com': 'Google Workspace',
-  'googlemail.com': 'Google Workspace',
-  'outlook.com': 'Microsoft 365',
-  'pphosted.com': 'Proofpoint',
-  'ppe-hosted.com': 'Proofpoint',
-  'mimecast.com': 'Mimecast',
-  'mimecast.co.za': 'Mimecast',
-  'iphmx.com': 'Cisco Secure Email',
-  'barracudanetworks.com': 'Barracuda',
-  'zoho.com': 'Zoho Mail',
-  'zoho.eu': 'Zoho Mail',
-  'messagingengine.com': 'Fastmail',
-  'secureserver.net': 'GoDaddy',
-  'protonmail.ch': 'Proton Mail',
-  'icloud.com': 'iCloud Mail',
-  'yandex.net': 'Yandex 360',
-  'ovh.net': 'OVHcloud',
-  'one.com': 'One.com',
-  'hostinger.com': 'Hostinger',
-  'titan.email': 'Titan',
-  'amazonaws.com': 'Amazon SES',
-  'mailgun.org': 'Mailgun',
-  'sendgrid.net': 'SendGrid',
-  'trendmicro.com': 'Trend Micro',
-  'trendmicro.eu': 'Trend Micro',
-  'sophos.com': 'Sophos',
-  'hornetsecurity.com': 'Hornetsecurity',
-  'forcepoint.com': 'Forcepoint',
-  'mailcontrol.com': 'Forcepoint',
-  'fireeyecloud.com': 'Trellix',
-  'arsmtp.com': 'Proofpoint Essentials',
-  'antispamcloud.com': 'SpamExperts',
-};
-
 /** The provider behind an MX host; a host on the company's own domain is its own server. */
 export function providerFor(mxHost: string, domain: string): EmailFormatProvider {
   const host = mxHost.toLowerCase().replace(/\.$/, '');
-  const mxDomain = registrableDomain(host);
-  if (host.endsWith('.mx.microsoft')) return { name: 'Microsoft 365', mxDomain: 'microsoft' };
-  const name = PROVIDERS[mxDomain] ?? (mxDomain === registrableDomain(domain) ? 'Own mail server' : mxDomain);
+  const mxDomain = host.endsWith('.mx.microsoft') ? 'microsoft' : registrableDomain(host);
+  const name = mailProvider(host)?.name ?? (mxDomain === registrableDomain(domain) ? 'Own mail server' : mxDomain);
   return { name, mxDomain };
 }
 
