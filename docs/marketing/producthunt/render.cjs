@@ -1,6 +1,7 @@
 // Renders the gallery frames to PNG. From the repo root:
 //   apps/desktop/node_modules/.bin/electron docs/marketing/producthunt/render.cjs docs/marketing/producthunt/render.json
 // render.json: { scale, theme, jobs: [{ url, out, w, h, ready?, delay?, show?, keepUA? }] }
+/* eslint-disable @typescript-eslint/no-require-imports */
 const { app, BrowserWindow, nativeTheme } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');

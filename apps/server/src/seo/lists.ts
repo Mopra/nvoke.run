@@ -195,8 +195,9 @@ export async function loadRows(sql: Sql): Promise<CompanyRow[]> {
   return sql<CompanyRow[]>`
     select c.domain, c.name, c.category, c.location, s.kind,
       s.params->>'niche' as niche, s.params->>'location' as "searchLocation",
-      -- Printed on the site, not guessed from a pattern, and not refused by the mail server.
-      coalesce(bool_or(e.found_via is distinct from 'pattern' and e.verification is distinct from 'invalid'), false) as "hasEmail",
+      -- An address printed on the site, not guessed from a pattern, and not refused by the mail server.
+      -- e.id guards the left join: a company with no emails has nulls, which are distinct from anything.
+      coalesce(bool_or(e.id is not null and e.found_via is distinct from 'pattern' and e.verification is distinct from 'invalid'), false) as "hasEmail",
       coalesce(bool_or(e.found_via is distinct from 'pattern' and e.verification = 'valid'), false) as verified,
       min(ec.mx_host) as "mxHost"
     from companies c
