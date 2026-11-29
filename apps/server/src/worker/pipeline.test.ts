@@ -1117,7 +1117,7 @@ describe('names read from addresses', () => {
 
 describe('people the source names', () => {
   it('keeps the founders a launch post names as people, names their addresses and guesses the rest', async () => {
-    const launch = fakeFetch({ 'https://burla.dev/': { body: '<p>Mail joe@burla.dev, kamran@burla.dev or hello@burla.dev</p>' } });
+    const launch = fakeFetch({ 'https://burla.dev/': { body: '<p>Mail joe@burla.dev, kmz@burla.dev or hello@burla.dev</p>' } });
     const asked: string[][] = [];
     await ensureAccount(db.sql, 'u1');
     const search = await createSearch(db.sql, 'u1', LOCAL, 10);
@@ -1171,7 +1171,7 @@ describe('people the source names', () => {
       { address: 'hello@burla.dev', first_name: null, last_name: null, seniority: null, found_via: 'page', linked: false },
       { address: 'joe@burla.dev', first_name: 'Joe', last_name: null, seniority: 'founder', found_via: 'page', linked: true },
       // No founder of that name and not a common first name: unnamed.
-      { address: 'kamran@burla.dev', first_name: null, last_name: null, seniority: null, found_via: 'page', linked: false },
+      { address: 'kmz@burla.dev', first_name: null, last_name: null, seniority: null, found_via: 'page', linked: false },
     ]);
     // joe@ belongs to Joe, so the domain builds first@: one address each for the founders without one.
     expect(asked.sort()).toEqual([['ada@burla.dev'], ['param@burla.dev']]);

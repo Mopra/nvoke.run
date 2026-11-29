@@ -28,6 +28,27 @@ function toolArgs(input: z.ZodObject): string {
     .join(', ');
 }
 
+/** The public data endpoints behind the email format and lead list pages. */
+const DATA_ENDPOINT_IDS = ['listEmailFormats', 'getEmailFormat', 'leadListsIndex', 'leadList'];
+
+function dataEndpoints(): string {
+  return DATA_ENDPOINT_IDS.map((id) => ENDPOINTS.find((e) => e.id === id))
+    .filter((e) => e !== undefined)
+    .map((e) => `- \`${e.method} ${e.path}\` (public): ${e.summary}.`)
+    .join('\n');
+}
+
+/** The page families on the site, one line each. */
+function pageFamilies(): string {
+  return [
+    `- [Free tools](${site.url}/tools): ${tools.length} email tools, no sign-up, a few checks an hour`,
+    `- [Email formats](${site.url}/email-format): a company's address pattern at ${site.url}/email-format/<domain>, from addresses nvoke found`,
+    `- [Lead lists](${site.url}/leads): businesses per trade and city at ${site.url}/leads/<trade>/<city>, with how many publish an email and how many are verified`,
+    `- [Comparisons](${site.url}/vs): nvoke against ${Object.keys(COMPETITORS).length} tools at ${site.url}/vs/<tool>`,
+    `- [Alternatives](${site.url}/alternatives): who leaves each tool, why, and what else to try at ${site.url}/alternatives/<tool>`,
+  ].join('\n');
+}
+
 export function agentsMarkdown(): string {
   const endpoints = ENDPOINTS.filter((e) => e.auth !== 'session')
     .map((e) => `- \`${e.method} ${e.path}\`${e.auth === 'public' ? ' (public)' : ''}: ${e.summary}.`)
@@ -86,6 +107,16 @@ Send \`Authorization: Bearer <apiKey>\` on every request.
 ## Endpoints
 
 ${endpoints}
+
+## Public data, no key
+
+These answer without a key, rate limited per IP, under ${urls.apiBase}. Patterns and counts only, never a person's address. Lead list data © OpenStreetMap contributors (ODbL).
+
+${dataEndpoints()}
+
+The site renders them, and more, as pages:
+
+${pageFamilies()}
 
 ## MCP
 
@@ -148,11 +179,23 @@ Pay only for verified emails: ${PLANS.free.emailsPerMonth} a month free, plans f
 - [Free email tools](${site.url}/tools): no sign-up, a few checks an hour
 ${tools.map((t) => `- [${t.name}](${site.url}${t.href}): ${t.description}`).join('\n')}
 
+## Data pages
+
+${pageFamilies()}
+
+The same data as JSON under ${urls.apiBase}, no key needed:
+
+${dataEndpoints()}
+
 ## Comparisons
 
 - [nvoke vs the rest](${site.url}/vs): price calculators and where each tool wins
 ${Object.values(COMPETITORS)
   .map((c) => `- [nvoke vs ${c.name}](${site.url}/vs/${c.slug}): what your volume costs on each`)
+  .join('\n')}
+- [Alternatives](${site.url}/alternatives): who leaves each tool and what else to try
+${Object.values(COMPETITORS)
+  .map((c) => `- [${c.name} alternatives](${site.url}/alternatives/${c.slug}): prices compared from published plans`)
   .join('\n')}
 
 ## Optional

@@ -54,8 +54,8 @@ memory for an hour (`apps/server/src/seo/lists.ts`).
 - `/leads`: every qualifying list grouped by trade.
 - `/leads/[trade]`: the trade's cities, by country.
 - `/leads/[trade]/[city]`: the counts on the display, the call to action
-  "Get the full list with verified emails" (sign up, then the local search
-  form; `niche` and `location` ride along in the URL), the sample, providers,
+  "Get the full list with verified emails" (`/sign-up?trade=&city=`, which
+  opens the local search in `/app` prefilled, per `docs/web-app.md`), the sample, providers,
   related lists, a data-driven FAQ, the OSM attribution and the opt-out link.
   JSON-LD: WebPage with breadcrumbs, ItemList of the sample, FAQPage.
 - ISR: revalidate a day, `dynamicParams`, nothing built ahead. While the site

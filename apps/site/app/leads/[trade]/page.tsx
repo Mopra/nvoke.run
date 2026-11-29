@@ -6,7 +6,7 @@ import { Attribution, Breadcrumb, ListRows, ListSection } from '@/components/sit
 import { Container } from '@/components/site/section';
 import { JsonLd } from '@/components/site/tools/json-ld';
 import { Button } from '@/components/ui/button';
-import { getLeadLists, leadListHref, lower } from '@/lib/lead-lists';
+import { getLeadLists, leadListHref, lower, signUpHref } from '@/lib/lead-lists';
 import { site } from '@/lib/site';
 import { toolOpenGraph } from '@/lib/tools';
 
@@ -76,7 +76,9 @@ export default async function TradeHubPage({ params }: Params) {
             Every city where nvoke has found enough {lower(first.tradeName)} with a website, with how many publish an email address.
           </p>
           <Button asChild size="lg" variant="dark" className="mt-10">
-            <Link href={`/sign-up?utm_source=leads&utm_medium=trade_hub&utm_campaign=${trade}`}>Search any city</Link>
+            <Link href={signUpHref(new URLSearchParams({ trade: lower(first.tradeName), utm_source: 'leads', utm_medium: 'trade_hub', utm_campaign: trade }))}>
+              Search any city
+            </Link>
           </Button>
         </Container>
       </section>

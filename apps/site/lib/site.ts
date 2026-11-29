@@ -35,9 +35,12 @@ export const footerNav = [
       { href: '/app', label: 'Open the app' },
       { href: '/download', label: 'nvoke Desktop' },
       { href: '/tools', label: 'Free tools' },
+      { href: '/email-format', label: 'Email formats' },
+      { href: '/leads', label: 'Lead lists' },
       { href: '/vs/hunter', label: 'nvoke vs Hunter' },
       { href: '/vs/snov', label: 'nvoke vs Snov.io' },
       { href: '/vs/apollo', label: 'nvoke vs Apollo' },
+      { href: '/alternatives', label: 'Alternatives' },
     ],
   },
   {

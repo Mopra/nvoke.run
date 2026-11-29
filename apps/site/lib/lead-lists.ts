@@ -62,18 +62,28 @@ export function listDescription(l: LeadListSummary): string {
 }
 
 /**
- * Where the call to action goes: sign up, then the local search form. The
- * niche and location ride along for when the form reads them.
+ * Where the call to action goes: sign up, then /app, which opens the local
+ * search form filled in from `trade` and `city` (docs/web-app.md).
  */
 export function leadListSignUpHref(l: LeadListSummary): string {
-  const app = `/app/new?${new URLSearchParams({ kind: 'local', niche: lower(l.tradeName), location: l.cityName }).toString()}`;
   const q = new URLSearchParams({
-    redirect_url: app,
+    trade: lower(l.tradeName),
+    city: l.cityName,
     utm_source: 'leads',
     utm_medium: 'list_page',
     utm_campaign: `${l.trade}-${l.city}`,
   });
-  return `/sign-up?${q.toString()}`;
+  return signUpHref(q);
+}
+
+/**
+ * Sign up with params for /app. They ride as plain params and again in a
+ * `redirect_url` inside /app, which Clerk keeps across its email code step.
+ */
+export function signUpHref(q: URLSearchParams): string {
+  const withRedirect = new URLSearchParams(q);
+  withRedirect.set('redirect_url', `/app?${q.toString()}`);
+  return `/sign-up?${withRedirect.toString()}`;
 }
 
 export type LeadListFaq = { q: string; a: string };
