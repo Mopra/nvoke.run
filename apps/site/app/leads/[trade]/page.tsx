@@ -6,7 +6,7 @@ import { Attribution, Breadcrumb, ListRows, ListSection } from '@/components/sit
 import { Container } from '@/components/site/section';
 import { JsonLd } from '@/components/site/tools/json-ld';
 import { Button } from '@/components/ui/button';
-import { getLeadLists, leadListHref, lower, signUpHref } from '@/lib/lead-lists';
+import { MIN_HUB_CITIES, getLeadLists, leadListHref, lower, signUpHref } from '@/lib/lead-lists';
 import { site } from '@/lib/site';
 import { toolOpenGraph } from '@/lib/tools';
 
@@ -19,8 +19,10 @@ export async function generateStaticParams(): Promise<{ trade: string }[]> {
 
 type Params = { params: Promise<{ trade: string }> };
 
+/** A hub with fewer than MIN_HUB_CITIES cities is a thin page: none at all (docs/spec/seo.md, rule 2). */
 async function tradeLists(trade: string) {
-  return (await getLeadLists()).filter((l) => l.trade === trade);
+  const lists = (await getLeadLists()).filter((l) => l.trade === trade);
+  return lists.length >= MIN_HUB_CITIES ? lists : [];
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {

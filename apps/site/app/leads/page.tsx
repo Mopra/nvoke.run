@@ -5,7 +5,7 @@ import { Attribution, Breadcrumb, ListRows, ListSection } from '@/components/sit
 import { Container } from '@/components/site/section';
 import { JsonLd } from '@/components/site/tools/json-ld';
 import { Button } from '@/components/ui/button';
-import { getLeadLists, groupByTrade, leadListHref } from '@/lib/lead-lists';
+import { MIN_HUB_CITIES, getLeadLists, groupByTrade, leadListHref } from '@/lib/lead-lists';
 import { site } from '@/lib/site';
 import { toolOpenGraph } from '@/lib/tools';
 
@@ -59,11 +59,13 @@ export default async function LeadListsPage() {
         trades.map((t) => (
           <ListSection key={t.trade} id={t.trade} title={`${t.tradeName}.`}>
             <ListRows lists={t.lists} label={(l) => `${l.cityName}, ${l.country}`} />
+            {t.lists.length >= MIN_HUB_CITIES ? (
             <p className="mt-6">
               <Link href={leadListHref(t.trade)} className="cap text-muted-foreground underline underline-offset-4 hover:text-foreground">
                 All {t.tradeName.toLowerCase()} lists
               </Link>
             </p>
+            ) : null}
           </ListSection>
         ))
       )}

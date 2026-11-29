@@ -9,6 +9,7 @@
 
 import type { Sql } from 'postgres';
 import type { LeadListResponse, LeadListSummary, LeadListsResponse } from '@nvoke/shared';
+import { isFirstName } from '../leads/extract.js';
 import { domainHash } from '../leads/suppression.js';
 import { mailProvider } from '../leads/verify/pacing.js';
 import { COUNTRY_NAMES, cityBySlug, cityForAddress, cityForSearchLocation, type City } from './cities.js';
@@ -85,6 +86,8 @@ export function isBusinessName(name: string, trade: Trade): boolean {
     .split(/[^\p{L}\p{N}&]+/u)
     .filter(Boolean);
   if (words.some((w) => PERSON_MARKERS.has(w))) return false;
+  // "Jane Smith Law" names its owner: a known first name anywhere is a person.
+  if (words.some((w) => w.length >= 3 && isFirstName(w))) return false;
   const tradeWords = new Set(trade.words);
   return words.some((w) => tradeWords.has(w) || BUSINESS_WORDS.has(w));
 }
@@ -218,8 +221,9 @@ export async function loadRows(sql: Sql): Promise<CompanyRow[]> {
   return sql<CompanyRow[]>`
     select c.domain, c.name, c.category, c.location, s.kind,
       s.params->>'niche' as niche, s.params->>'location' as "searchLocation",
-      bool_or(e.id is not null) as "hasEmail",
-      coalesce(bool_or(e.verification = 'valid'), false) as verified,
+      -- Printed on the site, not guessed from a pattern, and not refused by the mail server.
+      coalesce(bool_or(e.found_via is distinct from 'pattern' and e.verification is distinct from 'invalid'), false) as "hasEmail",
+      coalesce(bool_or(e.found_via is distinct from 'pattern' and e.verification = 'valid'), false) as verified,
       min(ec.mx_host) as "mxHost"
     from companies c
     join searches s on s.id = c.search_id

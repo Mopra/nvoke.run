@@ -9,6 +9,9 @@ import { formatCount, pricing } from '@/lib/pricing';
 /** A page is built again at most once a day. */
 export const LEAD_LIST_REVALIDATE = 86_400;
 
+/** A trade hub needs this many cities with a page, or it 404s. */
+export const MIN_HUB_CITIES = 2;
+
 const isBuild = () => process.env['NEXT_PHASE'] === 'phase-production-build';
 
 /**

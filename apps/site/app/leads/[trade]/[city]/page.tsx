@@ -70,8 +70,11 @@ export default async function LeadListPage({ params }: Params) {
           '@type': 'BreadcrumbList',
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Lead lists', item: new URL('/leads', site.url).toString() },
-            { '@type': 'ListItem', position: 2, name: list.tradeName, item: new URL(leadListHref(list.trade), site.url).toString() },
-            { '@type': 'ListItem', position: 3, name: list.cityName, item: url },
+            // The trade hub exists only with other cities (MIN_HUB_CITIES); else no link to a 404.
+            ...(list.sameTrade.length > 0
+              ? [{ '@type': 'ListItem', position: 2, name: list.tradeName, item: new URL(leadListHref(list.trade), site.url).toString() }]
+              : []),
+            { '@type': 'ListItem', position: list.sameTrade.length > 0 ? 3 : 2, name: list.cityName, item: url },
           ],
         },
       },
@@ -104,7 +107,7 @@ export default async function LeadListPage({ params }: Params) {
           <Breadcrumb
             crumbs={[
               { name: 'Lead lists', href: '/leads' },
-              { name: list.tradeName, href: leadListHref(list.trade) },
+              list.sameTrade.length > 0 ? { name: list.tradeName, href: leadListHref(list.trade) } : { name: list.tradeName },
               { name: list.cityName },
             ]}
           />
